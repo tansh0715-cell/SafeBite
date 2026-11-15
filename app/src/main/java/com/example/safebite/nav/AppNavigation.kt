@@ -8,12 +8,12 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import com.example.safebite.model.UserRole
-import com.example.safebite.screen.CleaningTaskScreen
-import com.example.safebite.screen.FoodStorageScreen
-import com.example.safebite.screen.ReportGenerationScreen
-import com.example.safebite.screen.ReportIssueScreen
-import com.example.safebite.screen.StaffManagementScreen
-import com.example.safebite.screen.VaccineCertificateScreen
+import com.example.safebite.ui.screen.CleaningTaskScreen
+import com.example.safebite.ui.screen.FoodStorageScreen
+import com.example.safebite.ui.screen.ReportGenerationScreen
+import com.example.safebite.ui.screen.ReportIssueScreen
+import com.example.safebite.ui.screen.StaffManagementScreen
+import com.example.safebite.ui.screen.VaccineCertificateScreen
 
 @Composable
 fun AppNavigation(

@@ -1,11 +1,11 @@
-package com.example.safebite.screen
+package com.example.safebite.ui.screen
 
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 
 @Composable
-fun ReportGenerationScreen(
+fun FoodStorageScreen(
 
 ){
-    Text("Report Generation Screen")
+    Text("Food Storage Screen")
 }
