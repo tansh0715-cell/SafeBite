@@ -14,6 +14,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.example.safebite.R
 import androidx.navigation.NavController
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.safebite.model.UserRole
 import com.example.safebite.ui.theme.BackgroundWhite
@@ -46,7 +47,11 @@ fun AppNavigationBar(
             NavigationBarItem(
                 selected = currentRoute == item.route,
                 onClick = {
-                    navController.navigate(item.route)
+                    navController.navigate(item.route) {
+                        popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
+                    }
                 },
                 icon = {
                     Icon(
@@ -90,11 +95,7 @@ fun getNavigationItems(
                 "Hygiene",
                 R.drawable.gpp_maybe_24dp_cccccc_fill0_wght400_grad0_opsz24
             ),
-            NavigationItem(
-                "VACCINE_CERT",
-                "Certificate",
-                R.drawable.license_24dp_cccccc_fill0_wght400_grad0_opsz24
-            ),
+            // Manager opens Certificates from a button on the Staff page
             NavigationItem(
                 "REPORT_GENERATION",
                 "Report",

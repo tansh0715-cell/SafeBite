@@ -30,7 +30,9 @@ class LoginViewModel : ViewModel() {
             errorMessage = null
             infoMessage = null
             try {
-                onSuccess(repo.login(email.trim(), password))
+                val profile = repo.login(email.trim(), password)
+                password = ""   // clear password after login
+                onSuccess(profile)
             } catch (e: HttpRequestException) {
                 errorMessage = "No internet connection"
             } catch (e: AuthRestException) {
