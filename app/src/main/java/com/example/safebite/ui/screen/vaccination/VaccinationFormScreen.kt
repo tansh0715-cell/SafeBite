@@ -145,8 +145,6 @@ fun VaccinationFormScreen(
     val context = LocalContext.current
     val isRenew = recordId != null
 
-    LaunchedEffect(recordId) { if (recordId != null) vm.loadExisting(recordId) }
-
     var confirmSubmit by remember { mutableStateOf(false) }
     var confirmLeave by remember { mutableStateOf(false) }
 

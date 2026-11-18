@@ -16,7 +16,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.navigation.compose.rememberNavController
 import com.example.safebite.data.auth.AuthRepository
-import com.example.safebite.data.auth.UserProfile
+import com.example.safebite.model.UserProfile
 import com.example.safebite.nav.AppNavigation
 import com.example.safebite.ui.components.LocalMessenger
 import com.example.safebite.ui.components.Messenger

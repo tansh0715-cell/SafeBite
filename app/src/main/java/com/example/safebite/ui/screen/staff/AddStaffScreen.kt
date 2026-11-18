@@ -14,7 +14,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.safebite.data.staff.StaffRepository
-import com.example.safebite.data.staff.WORK_AREAS
+import com.example.safebite.model.WORK_AREAS
 import com.example.safebite.ui.components.*
 import com.example.safebite.ui.theme.BackgroundLight
 import io.github.jan.supabase.exceptions.HttpRequestException

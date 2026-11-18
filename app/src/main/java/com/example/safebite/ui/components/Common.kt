@@ -16,12 +16,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.example.safebite.data.vaccination.CertStatus
+import com.example.safebite.model.CertStatus
 import com.example.safebite.ui.theme.*
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -155,9 +158,17 @@ fun LoadingBox() {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = PrimaryBlue) }
 }
 
+/** Loading spinner for use inside a scrolling list. */
+@Composable
+fun ListLoading() {
+    Box(Modifier.fillMaxWidth().height(200.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator(color = PrimaryBlue)
+    }
+}
+
 @Composable
 fun ErrorBox(message: String, onRetry: () -> Unit) {
-    Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
         Text(message, color = ErrorRed, style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(12.dp))
         OutlinedButton(onClick = onRetry) { Text("Try again") }
@@ -185,19 +196,32 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
+/**
+ * Filter chips that stretch to the full width, same as the search box.
+ * Up to 3 chips per row; more options wrap to a second row.
+ */
 @Composable
 fun FilterChipRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        options.forEach { option ->
-            FilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { Text(option) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = SecondaryBlue,
-                    selectedLabelColor = PrimaryBlue
-                )
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        options.chunked(3).forEach { rowOptions ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                rowOptions.forEach { option ->
+                    FilterChip(
+                        selected = option == selected,
+                        onClick = { onSelect(option) },
+                        label = {
+                            Text(option, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth())
+                        },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = SecondaryBlue,
+                            selectedLabelColor = PrimaryBlue
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                // keep chip widths the same when the last row is not full
+                repeat(3 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
+            }
         }
     }
 }
@@ -250,6 +274,8 @@ fun DropdownField(
     error: String? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
+    var fieldWidth by remember { mutableStateOf(0.dp) }
+    val density = LocalDensity.current
     Box {
         OutlinedTextField(
             value = selected,
@@ -260,10 +286,16 @@ fun DropdownField(
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
             isError = error != null,
             supportingText = error?.let { { Text(it) } },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier
+                .fillMaxWidth()
+                .onGloballyPositioned { fieldWidth = with(density) { it.size.width.toDp() } }
         )
         Box(Modifier.matchParentSize().clickable { expanded = true })
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            modifier = Modifier.width(fieldWidth)
+        ) {
             options.forEach { option ->
                 DropdownMenuItem(text = { Text(option) }, onClick = {
                     onSelect(option)

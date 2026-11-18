@@ -16,9 +16,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.safebite.data.staff.StaffProfile
+import com.example.safebite.model.StaffProfile
 import com.example.safebite.data.staff.StaffRepository
-import com.example.safebite.data.staff.TaskCount
+import com.example.safebite.model.TaskCount
 import com.example.safebite.ui.components.*
 import com.example.safebite.ui.theme.*
 import kotlinx.coroutines.launch
@@ -62,7 +62,7 @@ class StaffListViewModel : ViewModel() {
     }
 }
 
-/** Manager main page: list of staff accounts. */
+/** Manager main page: list of staff accounts. The whole page scrolls, so it works in landscape. */
 @Composable
 fun StaffManagementScreen(
     onOpenStaff: (String) -> Unit = {},
@@ -73,51 +73,52 @@ fun StaffManagementScreen(
 ) {
     LaunchedEffect(Unit) { vm.load() }
 
-    Column(Modifier.fillMaxSize().background(BackgroundLight).padding(horizontal = 16.dp)) {
-        Spacer(Modifier.height(12.dp))
-        Text("Manage restaurant staff and view their task summary.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
-        Spacer(Modifier.height(12.dp))
-
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = onOpenSummary, modifier = Modifier.weight(1f)) { Text("Task summary") }
-            OutlinedButton(onClick = onOpenCertificates, modifier = Modifier.weight(1f)) { Text("Certificates") }
-        }
-        Spacer(Modifier.height(12.dp))
-
-        OutlinedTextField(
-            value = vm.search,
-            onValueChange = { vm.search = it },
-            placeholder = { Text("Search name or work area") },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Spacer(Modifier.height(8.dp))
-        FilterChipRow(listOf("All", "Active", "Inactive"), vm.statusFilter) { vm.statusFilter = it }
-        Spacer(Modifier.height(8.dp))
-
-        Box(Modifier.weight(1f)) {
+    Box(Modifier.fillMaxSize().background(BackgroundLight)) {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
+                Text("Manage restaurant staff and view their task summary.", color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onOpenSummary, modifier = Modifier.weight(1f)) { Text("Task summary") }
+                    OutlinedButton(onClick = onOpenCertificates, modifier = Modifier.weight(1f)) { Text("Certificates") }
+                }
+            }
+            item {
+                OutlinedTextField(
+                    value = vm.search,
+                    onValueChange = { vm.search = it },
+                    placeholder = { Text("Search name or work area") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item {
+                FilterChipRow(listOf("All", "Active", "Inactive"), vm.statusFilter) { vm.statusFilter = it }
+            }
             when {
-                vm.isLoading -> LoadingBox()
-                vm.error != null -> ErrorBox(vm.error!!) { vm.load() }
-                else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(bottom = 12.dp)) {
-                    if (vm.filtered.isEmpty()) item { EmptyBox("No staff found") }
-                    items(vm.filtered, key = { it.id }) { s ->
-                        StaffCard(s, vm.taskCounts?.get(s.id) ?: TaskCount(), showCounts = vm.taskCounts != null) { onOpenStaff(s.id) }
-                    }
+                vm.isLoading -> item { ListLoading() }
+                vm.error != null -> item { ErrorBox(vm.error!!) { vm.load() } }
+                vm.filtered.isEmpty() -> item { EmptyBox("No staff found") }
+                else -> items(vm.filtered, key = { it.id }) { s ->
+                    StaffCard(s, vm.taskCounts?.get(s.id) ?: TaskCount(), showCounts = vm.taskCounts != null) { onOpenStaff(s.id) }
                 }
             }
         }
 
-        Button(
+        ExtendedFloatingActionButton(
             onClick = onAddStaff,
-            colors = ButtonDefaults.buttonColors(containerColor = PrimaryBlue),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp).height(50.dp)
-        ) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("Add staff")
-        }
+            containerColor = PrimaryBlue,
+            contentColor = androidx.compose.ui.graphics.Color.White,
+            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+            text = { Text("Add staff") },
+            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+        )
     }
 }
 

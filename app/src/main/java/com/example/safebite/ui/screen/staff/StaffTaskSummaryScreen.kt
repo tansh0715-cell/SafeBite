@@ -13,9 +13,9 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.safebite.data.staff.StaffProfile
+import com.example.safebite.model.StaffProfile
 import com.example.safebite.data.staff.StaffRepository
-import com.example.safebite.data.staff.TaskCount
+import com.example.safebite.model.TaskCount
 import com.example.safebite.ui.components.*
 import com.example.safebite.ui.theme.*
 import kotlinx.coroutines.launch

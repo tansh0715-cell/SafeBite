@@ -13,10 +13,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.safebite.data.vaccination.CertStatus
-import com.example.safebite.data.vaccination.Vaccination
+import com.example.safebite.model.CertStatus
+import com.example.safebite.model.Vaccination
 import com.example.safebite.data.vaccination.VaccinationRepository
-import com.example.safebite.data.vaccination.displayStatus
+import com.example.safebite.model.displayStatus
 import com.example.safebite.ui.components.*
 import com.example.safebite.ui.theme.*
 import kotlinx.coroutines.launch
@@ -68,34 +68,31 @@ fun ManagerVaccinationListScreen(
     Column(Modifier.fillMaxSize().background(BackgroundLight)) {
         SubScreenTopBar("Typhoid vaccination records", "Manager workspace", onBack = onBack)
 
-        Column(Modifier.padding(horizontal = 16.dp)) {
-            Spacer(Modifier.height(12.dp))
+        // Everything below the top bar scrolls together, so it works in landscape
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
             if (vm.pendingCount > 0) {
-                NoteBox("${vm.pendingCount} record(s) waiting for your review", WarningOrange)
-                Spacer(Modifier.height(12.dp))
+                item { NoteBox("${vm.pendingCount} record(s) waiting for your review", WarningOrange) }
             }
-            OutlinedTextField(
-                value = vm.search,
-                onValueChange = { vm.search = it },
-                placeholder = { Text("Search by employee name") },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Spacer(Modifier.height(8.dp))
-            FilterChipRow(vm.filters, vm.filter) { vm.filter = it }
-            Spacer(Modifier.height(8.dp))
-        }
-
-        when {
-            vm.isLoading -> LoadingBox()
-            vm.error != null -> ErrorBox(vm.error!!) { vm.load() }
-            else -> LazyColumn(
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                if (vm.filtered.isEmpty()) item { EmptyBox("No records found") }
-                items(vm.filtered, key = { it.id }) { r ->
+            item {
+                OutlinedTextField(
+                    value = vm.search,
+                    onValueChange = { vm.search = it },
+                    placeholder = { Text("Search by employee name") },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            item { FilterChipRow(vm.filters, vm.filter) { vm.filter = it } }
+            when {
+                vm.isLoading -> item { ListLoading() }
+                vm.error != null -> item { ErrorBox(vm.error!!) { vm.load() } }
+                vm.filtered.isEmpty() -> item { EmptyBox("No records found") }
+                else -> items(vm.filtered, key = { it.id }) { r ->
                     VaccinationCard(r, showName = true) { onOpenRecord(r.id) }
                 }
             }

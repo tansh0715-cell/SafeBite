@@ -14,7 +14,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.safebite.R
-import com.example.safebite.data.auth.UserProfile
+import com.example.safebite.model.UserProfile
 import com.example.safebite.ui.theme.PrimaryBlue
 
 @Composable

@@ -2,25 +2,14 @@ package com.example.safebite.data.staff
 
 import com.example.safebite.data.supabase.createSignUpClient
 import com.example.safebite.data.supabase.supabase
+import com.example.safebite.model.StaffProfile
+import com.example.safebite.model.TaskCount
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.providers.builtin.Email
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
-
-@Serializable
-data class StaffProfile(
-    val id: String,
-    val name: String,
-    val email: String? = null,
-    val role: String,
-    val status: String,
-    @SerialName("ic_number") val icNumber: String? = null,
-    val phone: String? = null,
-    @SerialName("work_area") val workArea: String? = null,
-    @SerialName("created_at") val createdAt: String? = null
-)
 
 @Serializable
 private data class StaffEdit(
@@ -45,20 +34,18 @@ private data class NewProfile(
     @SerialName("must_change_password") val mustChangePassword: Boolean
 )
 
-@Serializable
-private data class TaskRow(
-    @SerialName("staff_id") val staffId: String? = null,
-    @SerialName("task_status") val taskStatus: String? = null
-)
-
 data class TaskCount(val completed: Int = 0, val pending: Int = 0)
-
-val WORK_AREAS = listOf("Kitchen", "Food Prep", "Storage", "Front Counter", "Dining Area")
 
 /**
  * Name of the cleaning task table made by the Cleaning Schedule module.
  * Change this if your teammate uses a different table name.
  */
+
+@Serializable
+private data class TaskRow(
+    @SerialName("staff_id") val staffId: String? = null,
+    @SerialName("task_status") val taskStatus: String? = null
+)
 private const val CLEANING_TASK_TABLE = "cleaning_tasks"
 
 class StaffRepository {

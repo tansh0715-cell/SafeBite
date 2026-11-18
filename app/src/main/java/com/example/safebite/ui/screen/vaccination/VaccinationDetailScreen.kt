@@ -18,10 +18,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.SubcomposeAsyncImage
-import com.example.safebite.data.vaccination.CertStatus
-import com.example.safebite.data.vaccination.Vaccination
+import com.example.safebite.model.CertStatus
+import com.example.safebite.model.Vaccination
 import com.example.safebite.data.vaccination.VaccinationRepository
-import com.example.safebite.data.vaccination.displayStatus
+import com.example.safebite.model.displayStatus
 import com.example.safebite.ui.components.*
 import com.example.safebite.ui.theme.*
 import kotlinx.coroutines.launch

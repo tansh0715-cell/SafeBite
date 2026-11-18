@@ -6,7 +6,7 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.safebite.data.auth.AuthRepository
-import com.example.safebite.data.auth.UserProfile
+import com.example.safebite.model.UserProfile
 import io.github.jan.supabase.auth.exception.AuthRestException
 import io.github.jan.supabase.exceptions.HttpRequestException
 import kotlinx.coroutines.launch
