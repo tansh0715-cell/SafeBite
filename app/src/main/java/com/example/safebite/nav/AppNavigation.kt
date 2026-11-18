@@ -29,6 +29,10 @@ import com.example.safebite.ui.screen.profile.ProfileScreen
 import com.example.safebite.ui.screen.staff.AddStaffScreen
 import com.example.safebite.ui.screen.staff.StaffDetailScreen
 import com.example.safebite.ui.screen.staff.StaffTaskSummaryScreen
+import com.example.safebite.ui.screen.cleaning.manager.ManagerCleaningTaskListScreen
+import com.example.safebite.ui.screen.cleaning.CleaningTaskDetailRoute
+import com.example.safebite.ui.screen.cleaning.manager.AddCleaningTaskScreen
+import com.example.safebite.ui.screen.cleaning.staff.StaffCleaningTaskListScreen
 import com.example.safebite.ui.screen.vaccination.ManagerVaccinationListScreen
 import com.example.safebite.ui.screen.vaccination.VaccinationDetailScreen
 import com.example.safebite.ui.screen.vaccination.VaccinationFormScreen
@@ -46,8 +50,11 @@ object Routes {
     const val VACCINATION_FORM = "VACCINATION_FORM?recordId={recordId}"
     const val PROFILE = "PROFILE"
     const val CHANGE_PASSWORD = "CHANGE_PASSWORD"
+    const val ADD_CLEANING_TASK = "ADD_CLEANING_TASK"
+    const val CLEANING_TASK_DETAIL = "CLEANING_TASK_DETAIL/{taskId}"
 
     fun staffDetail(id: String) = "STAFF_DETAIL/$id"
+    fun cleaningTaskDetail(id: String) = "CLEANING_TASK_DETAIL/$id"
     fun vaccinationDetail(id: String) = "VACCINATION_DETAIL/$id"
     fun vaccinationForm(recordId: String? = null) =
         if (recordId == null) "VACCINATION_FORM" else "VACCINATION_FORM?recordId=$recordId"
@@ -121,7 +128,21 @@ fun AppNavigation(
                 modifier = Modifier.padding(innerPadding)
             ) {
                 // ----- Main pages (bottom bar) -----
-                composable("CLEANING_TASK") { CleaningTaskScreen() }
+                composable("CLEANING_TASK") {
+                    if (isManager) {
+                        ManagerCleaningTaskListScreen(
+                            userId = user.id,
+                            onAddTask = { navController.navigate(Routes.ADD_CLEANING_TASK) },
+                            onOpenTask = { taskId -> navController.navigate(Routes.cleaningTaskDetail(taskId)) }
+                        )
+                    } else {
+                        StaffCleaningTaskListScreen(
+                            userId = user.id,
+                            staffId = user.id,
+                            onOpenTask = { taskId -> navController.navigate(Routes.cleaningTaskDetail(taskId)) }
+                        )
+                    }
+                }
                 composable("FOOD_STORAGE") { FoodStorageScreen() }
                 composable("REPORT_ISSUE") { ReportIssueScreen() }
                 composable("REPORT_GENERATION") { ReportGenerationScreen() }
@@ -170,6 +191,25 @@ fun AppNavigation(
                         onOpenRecord = { navController.navigate(Routes.vaccinationDetail(it)) }
                     )
                 }
+                
+                // ----- Cleaning Task Management -----
+                composable(Routes.ADD_CLEANING_TASK) {
+                    AddCleaningTaskScreen(
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+
+                composable(
+                    Routes.CLEANING_TASK_DETAIL,
+                    arguments = listOf(navArgument("taskId") { type = NavType.StringType })
+                ) { entry ->
+                   CleaningTaskDetailRoute(
+                        taskId = entry.arguments?.getString("taskId") ?: "",
+                        isManager = isManager,
+                        onBack = { navController.popBackStack() }
+                    )
+                }
+                
                 composable(
                     Routes.VACCINATION_DETAIL,
                     arguments = listOf(navArgument("recordId") { type = NavType.StringType })

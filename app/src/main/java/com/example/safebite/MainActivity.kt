@@ -14,13 +14,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.rememberNavController
 import com.example.safebite.data.auth.AuthRepository
 import com.example.safebite.model.UserProfile
 import com.example.safebite.nav.AppNavigation
 import com.example.safebite.ui.components.LocalMessenger
 import com.example.safebite.ui.components.Messenger
-import com.example.safebite.ui.screen.CleaningTaskScreen
+import com.example.safebite.ui.screen.cleaning.manager.ManagerCleaningTaskListScreen
 import com.example.safebite.ui.screen.login.LoginScreen
 import com.example.safebite.ui.screen.profile.ChangePasswordScreen
 import com.example.safebite.ui.screen.splash.SplashScreen
@@ -89,13 +90,5 @@ private fun FirstLoginPassword(user: UserProfile, onDone: () -> Unit, onLogout: 
             ChangePasswordScreen(user = user, forced = true, onDone = onDone, onLogout = onLogout)
             SnackbarHost(host, Modifier.align(Alignment.BottomCenter))
         }
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-fun Preview() {
-    SafeBiteTheme {
-        CleaningTaskScreen()
     }
 }

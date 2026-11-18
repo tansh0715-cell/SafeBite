@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -138,8 +140,16 @@ fun SafeCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, conte
 }
 
 @Composable
-fun InfoRow(label: String, value: String) {
-    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+fun InfoRow(
+    label: String,
+    value: String,
+    icon: (@Composable () -> Unit)? = null
+) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (icon != null) {
+            icon()
+            Spacer(Modifier.width(8.dp))
+        }
         Text(label, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.42f))
         Text(value, color = TextPrimary, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.58f))
     }
@@ -222,6 +232,29 @@ fun FilterChipRow(options: List<String>, selected: String, onSelect: (String) ->
                 // keep chip widths the same when the last row is not full
                 repeat(3 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
             }
+        }
+    }
+}
+
+/**
+ * Filter chips displayed in a single, horizontally scrollable row.
+ */
+@Composable
+fun ScrollableFilterChipRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        items(options) { option ->
+            FilterChip(
+                selected = option == selected,
+                onClick = { onSelect(option) },
+                label = { Text(option) },
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = SecondaryBlue,
+                    selectedLabelColor = PrimaryBlue
+                )
+            )
         }
     }
 }
