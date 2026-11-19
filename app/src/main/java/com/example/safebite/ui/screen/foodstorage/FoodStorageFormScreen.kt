@@ -89,10 +89,7 @@ fun FoodStorageFormScreen(
 
     var foodNameError by remember { mutableStateOf(false) }
     var locationError by remember { mutableStateOf(false) }
-    var purchaseDateError by remember { mutableStateOf(false) }
     var expiryDateError by remember { mutableStateOf(false) }
-
-    val context = LocalContext.current
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
@@ -214,12 +211,6 @@ fun FoodStorageFormScreen(
                             Text("Select")
                         }
                     },
-                    supportingText = {
-                        if (purchaseDateError) {
-                            Text("Purchase date cannot be in the future")
-                        }
-                    },
-                    isError = purchaseDateError,
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp)
                 )
@@ -386,11 +377,10 @@ fun FoodStorageFormScreen(
                 onClick = {
                     foodNameError = foodName.isBlank()
                     locationError = storageLocation.isBlank()
-                    purchaseDateError = purchaseDate.isAfter(LocalDate.now())
                     expiryDateError = expiryDate.isBefore(purchaseDate)
 
                     val valid =
-                        !foodNameError && !locationError && !purchaseDateError && !expiryDateError
+                        !foodNameError && !locationError && !expiryDateError
 
                     if (valid) {
                         onSave(
@@ -441,8 +431,6 @@ fun FoodStorageFormScreen(
                             purchaseDate = Instant.ofEpochMilli(millis)
                                 .atZone(ZoneId.of("UTC"))
                                 .toLocalDate()
-                            
-                            purchaseDateError = false
                             expiryDateError = expiryDate.isBefore(purchaseDate)
                         }
                         showPurchasePicker = false

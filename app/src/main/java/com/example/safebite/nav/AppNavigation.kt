@@ -102,7 +102,6 @@ fun AppNavigation(
     var createdTaskDraft by remember { mutableStateOf<CleaningTaskDraft?>(null) }
     var editingCreatedTask by remember { mutableStateOf(false) }
 
-    // Countdown continues even when the Add screen is open
     LaunchedEffect(showTaskSuccess) {
         while (showTaskSuccess && remainingSeconds > 0) {
             delay(1000L)
@@ -112,6 +111,12 @@ fun AppNavigation(
         if (showTaskSuccess && remainingSeconds <= 0) {
             showTaskSuccess = false
             createdTaskDraft = null
+            editingCreatedTask = false
+
+            // Automatically return to Manager Cleaning Task List
+            if (navController.currentDestination?.route == Routes.ADD_CLEANING_TASK) {
+                navController.popBackStack()
+            }
         }
     }
 
@@ -168,6 +173,7 @@ fun AppNavigation(
 
                             onEditCreatedTask = {
                                 editingCreatedTask = true
+                                showTaskSuccess = false
                                 navController.navigate(Routes.ADD_CLEANING_TASK)
                             },
 
@@ -228,6 +234,7 @@ fun AppNavigation(
                 ) { backStackEntry ->
                     FoodStorageDetailScreen(
                         recordId = backStackEntry.arguments?.getString("recordId") ?: "",
+                        currentUserId = user.id,
                         onBack = {
                             navController.popBackStack()
                         },
@@ -289,7 +296,7 @@ fun AppNavigation(
 
                 composable(Routes.ADD_CLEANING_TASK) {
                     AddCleaningTaskScreen(
-                        initialDraft = if (editingCreatedTask) {
+                        initialDraft = if (editingCreatedTask || showTaskSuccess) {
                             createdTaskDraft
                         } else {
                             null
@@ -297,6 +304,13 @@ fun AppNavigation(
 
                         showTaskSuccess = showTaskSuccess,
                         remainingSeconds = remainingSeconds,
+                        startInEditMode = editingCreatedTask,
+
+                        // Hide notification when user clicks Edit
+                        onEditCreatedTask = {
+                            editingCreatedTask = true
+                            showTaskSuccess = false
+                        },
 
                         onBack = {
                             editingCreatedTask = false
@@ -305,15 +319,9 @@ fun AppNavigation(
 
                         onSave = { draft ->
                             createdTaskDraft = draft
-
-                            // Every successful save starts a fresh 60-second period
                             remainingSeconds = 60
                             showTaskSuccess = true
-
                             editingCreatedTask = false
-
-                            // Do not navigate back.
-                            // Stay on Add Cleaning Task Form.
                         },
 
                         onDeleteCreatedTask = {

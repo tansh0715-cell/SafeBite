@@ -7,7 +7,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+
 import androidx.compose.ui.unit.dp
 import com.example.safebite.ui.components.SubScreenTopBar
 import com.example.safebite.ui.theme.*
@@ -15,6 +17,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
+import java.util.Locale.ENGLISH
 
 data class CleaningTaskDraft(
     val cleaningArea: String,
@@ -32,9 +35,11 @@ fun AddCleaningTaskScreen(
     initialDraft: CleaningTaskDraft? = null,
     showTaskSuccess: Boolean = false,
     remainingSeconds: Int = 0,
+    startInEditMode: Boolean = false,
     onBack: () -> Unit,
     onSave: (CleaningTaskDraft) -> Unit,
-    onDeleteCreatedTask: () -> Unit = {}
+    onDeleteCreatedTask: () -> Unit = {},
+    onEditCreatedTask: () -> Unit
 ) {
     var cleaningArea by remember(initialDraft) { mutableStateOf(initialDraft?.cleaningArea ?: "") }
     var taskName by remember(initialDraft) { mutableStateOf(initialDraft?.taskName ?: "") }
@@ -56,8 +61,15 @@ fun AddCleaningTaskScreen(
     var dueDateErrorMessage by remember { mutableStateOf("") }
     var dueTimeErrorMessage by remember { mutableStateOf("") }
 
-    var showDeleteConfirmation by remember {
-        mutableStateOf(false)
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    var isFormEditable by remember { mutableStateOf(true) }
+
+    LaunchedEffect(initialDraft, startInEditMode, showTaskSuccess) {
+        isFormEditable = when {
+            startInEditMode -> true
+            showTaskSuccess && initialDraft != null -> false
+            else -> true
+        }
     }
 
     val areas = listOf(
@@ -79,7 +91,13 @@ fun AddCleaningTaskScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(BackgroundLight)
+            .background(
+                if (isFormEditable) {
+                    BackgroundLight
+                } else {
+                    Color(0xFFF1F5F9)
+                }
+            )
     ) {
         SubScreenTopBar(
             title = "Add cleaning task",
@@ -98,11 +116,12 @@ fun AddCleaningTaskScreen(
             if (showTaskSuccess && remainingSeconds > 0) {
                 TaskSuccessNotification(
                     remainingSeconds = remainingSeconds,
-                    onEdit = {},
-                    onDelete = {
-                        showDeleteConfirmation = true
+                    onEdit = { 
+                        isFormEditable = true 
+                        onEditCreatedTask() 
                     },
-                    showEditAction = false
+                    onDelete = { showDeleteConfirmation = true },
+                    showEditAction = true
                 )
             }
 
@@ -119,6 +138,7 @@ fun AddCleaningTaskScreen(
                 placeholder = "Select cleaning area",
                 error = cleaningAreaError,
                 errorMessage = "Please select a cleaning area",
+                enabled = isFormEditable,
                 onSelect = {
                     cleaningArea = it
                     cleaningAreaError = false
@@ -131,6 +151,7 @@ fun AddCleaningTaskScreen(
                 placeholder = "Enter task name",
                 error = taskNameError,
                 errorMessage = "Task name is required",
+                enabled = isFormEditable,
                 onValueChange = {
                     taskName = it
                     taskNameError = false
@@ -144,6 +165,7 @@ fun AddCleaningTaskScreen(
                 singleLine = false,
                 error = descriptionError,
                 errorMessage = "Task description is required",
+                enabled = isFormEditable,
                 onValueChange = {
                     description = it
                     descriptionError = false
@@ -157,6 +179,7 @@ fun AddCleaningTaskScreen(
                 placeholder = "Select assigned staff",
                 error = assignedStaffError,
                 errorMessage = "Please assign a staff member",
+                enabled = isFormEditable,
                 onSelect = {
                     assignedStaff = it
                     assignedStaffError = false
@@ -169,6 +192,7 @@ fun AddCleaningTaskScreen(
                 placeholder = "DD/MM/YYYY",
                 error = dueDateError,
                 errorMessage = dueDateErrorMessage,
+                enabled = isFormEditable,
                 onValueChange = {
                     dueDate = it
                     dueDateError = false
@@ -182,6 +206,7 @@ fun AddCleaningTaskScreen(
                 placeholder = "HH:MM AM/PM",
                 error = dueTimeError,
                 errorMessage = dueTimeErrorMessage,
+                enabled = isFormEditable,
                 onValueChange = {
                     dueTime = it
                     dueTimeError = false
@@ -196,6 +221,7 @@ fun AddCleaningTaskScreen(
                 placeholder = "Select frequency",
                 error = frequencyError,
                 errorMessage = "Please select a frequency",
+                enabled = isFormEditable,
                 onSelect = {
                     frequency = it
                     frequencyError = false
@@ -237,9 +263,10 @@ fun AddCleaningTaskScreen(
 
                     // Due Time validation
                     val parsedTime = try {
+                        val timeFormatter = DateTimeFormatter.ofPattern("h:mm a", ENGLISH)
                         LocalTime.parse(
-                            dueTime.trim().uppercase(),
-                            DateTimeFormatter.ofPattern("h:mm a")
+                            dueTime.trim().uppercase(ENGLISH),
+                            timeFormatter
                         )
                     } catch (e: DateTimeParseException) {
                         null
@@ -286,9 +313,12 @@ fun AddCleaningTaskScreen(
                         )
                     }
                 },
+                enabled = isFormEditable,
+
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
+
                 colors = ButtonDefaults.buttonColors(
                     containerColor = PrimaryBlue
                 ),
@@ -341,7 +371,8 @@ private fun FormInput(
     onValueChange: (String) -> Unit,
     singleLine: Boolean = true,
     error: Boolean = false,
-    errorMessage: String = ""
+    errorMessage: String = "",
+    enabled: Boolean = true
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
@@ -359,6 +390,7 @@ private fun FormInput(
             singleLine = singleLine,
             minLines = if (singleLine) 1 else 3,
             isError = error,
+            enabled = enabled,
             supportingText = {
                 if (error) {
                     Text(errorMessage)
@@ -377,7 +409,8 @@ private fun FormDropdown(
     placeholder: String,
     onSelect: (String) -> Unit,
     error: Boolean = false,
-    errorMessage: String = ""
+    errorMessage: String = "",
+    enabled: Boolean = true
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -391,9 +424,10 @@ private fun FormDropdown(
 
         ExposedDropdownMenuBox(
             expanded = expanded,
-            onExpandedChange = { expanded = !expanded }
+            onExpandedChange = { if(enabled){ expanded = !expanded }}
         ) {
             OutlinedTextField(
+                enabled = enabled,
                 value = value,
                 onValueChange = {},
                 readOnly = true,
@@ -413,18 +447,20 @@ private fun FormDropdown(
                 }
             )
 
-            ExposedDropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
-            ) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option) },
-                        onClick = {
-                            onSelect(option)
-                            expanded = false
-                        }
-                    )
+            if (enabled) {
+                ExposedDropdownMenu(
+                    expanded = expanded,
+                    onDismissRequest = { expanded = false }
+                ) {
+                    options.forEach { option ->
+                        DropdownMenuItem(
+                            text = { Text(option) },
+                            onClick = {
+                                onSelect(option)
+                                expanded = false
+                            }
+                        )
+                    }
                 }
             }
         }

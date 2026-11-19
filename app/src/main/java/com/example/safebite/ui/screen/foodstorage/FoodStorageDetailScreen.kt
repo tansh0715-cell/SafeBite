@@ -23,6 +23,7 @@ import java.util.Locale
 @Composable
 fun FoodStorageDetailScreen(
     recordId: String,
+    currentUserId: String,
     refreshTrigger: Int = 0,
     onBack: () -> Unit,
     onEdit: (String) -> Unit
@@ -101,6 +102,7 @@ fun FoodStorageDetailScreen(
 
             record != null -> {
                 val food = record!!
+                val isOwner = food.recordedBy == currentUserId
 
                 Column(
                     modifier = Modifier
@@ -206,36 +208,38 @@ fun FoodStorageDetailScreen(
                     Spacer(Modifier.height(20.dp))
                 }
 
-                // Bottom actions
-                Surface(
-                    color = BackgroundWhite
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                // Bottom actions - Owner only
+                if (isOwner) {
+                    Surface(
+                        color = BackgroundWhite
                     ) {
-                        Button(
-                            onClick = {
-                                onEdit(food.id)
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = PrimaryBlue
-                            )
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Text("Edit Record")
-                        }
+                            Button(
+                                onClick = {
+                                    onEdit(food.id)
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = PrimaryBlue
+                                )
+                            ) {
+                                Text("Edit Record")
+                            }
 
-                        OutlinedButton(
-                            onClick = {
-                                showDeleteDialog = true
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.outlinedButtonColors(
-                                contentColor = ErrorRed
-                            )
-                        ) {
-                            Text("Delete Record")
+                            OutlinedButton(
+                                onClick = {
+                                    showDeleteDialog = true
+                                },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    contentColor = ErrorRed
+                                )
+                            ) {
+                                Text("Delete Record")
+                            }
                         }
                     }
                 }
