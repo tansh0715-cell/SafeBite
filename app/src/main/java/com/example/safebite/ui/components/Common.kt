@@ -1,5 +1,7 @@
 package com.example.safebite.ui.components
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -16,6 +18,7 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -206,33 +209,52 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
     }
 }
 
-/**
- * Filter chips that stretch to the full width, same as the search box.
- * Up to 3 chips per row; more options wrap to a second row.
- */
 @Composable
 fun FilterChipRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        options.chunked(3).forEach { rowOptions ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                rowOptions.forEach { option ->
-                    FilterChip(
-                        selected = option == selected,
-                        onClick = { onSelect(option) },
-                        label = {
-                            Text(option, textAlign = TextAlign.Center, maxLines = 1, modifier = Modifier.fillMaxWidth())
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = SecondaryBlue,
-                            selectedLabelColor = PrimaryBlue
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val gap = 8.dp
+        val minChipWidth = 100.dp
+        val fitsInOneRow = (maxWidth - gap * (options.size - 1)) / options.size >= minChipWidth
+
+        if (fitsInOneRow) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(gap)) {
+                options.forEach { option ->
+                    SafeFilterChip(option, option == selected, { onSelect(option) }, Modifier.weight(1f))
                 }
-                // keep chip widths the same when the last row is not full
-                repeat(3 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
+            }
+        } else {
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(gap)
+            ) {
+                options.forEach { option ->
+                    SafeFilterChip(option, option == selected, { onSelect(option) }, Modifier.widthIn(min = minChipWidth))
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun SafeFilterChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .height(36.dp)
+            .clip(shape)
+            .background(if (selected) SecondaryBlue else Color.Transparent)
+            .border(1.dp, if (selected) SecondaryBlue else BorderLight, shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp)
+    ) {
+        Text(
+            text = text,
+            color = if (selected) PrimaryBlue else TextPrimary,
+            style = MaterialTheme.typography.labelLarge,
+            textAlign = TextAlign.Center,
+            maxLines = 1
+        )
     }
 }
 
