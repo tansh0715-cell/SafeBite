@@ -91,8 +91,5 @@ fun LoginScreen(
                 Text("Login")
             }
         }
-        TextButton(onClick = { vm.forgotPassword() }) {
-            Text("Forgot password?")
-        }
     }
 }

@@ -67,7 +67,7 @@ private fun titleFor(route: String?, role: UserRole): String = when (route) {
     "STAFF_MANAGEMENT" -> "Staff accounts"
     "CLEANING_TASK" -> if (role == UserRole.MANAGER) "Cleaning tasks" else "My cleaning tasks"
     "REPORT_ISSUE" -> if (role == UserRole.MANAGER) "Hygiene issues" else "My hygiene reports"
-    "VACCINE_CERT" -> "My vaccination records"
+    "VACCINE_CERT" -> "My vaccination record"
     "FOOD_STORAGE" -> "Food storage"
     "REPORT_GENERATION" -> "Generate report"
     else -> "SafeBite"
