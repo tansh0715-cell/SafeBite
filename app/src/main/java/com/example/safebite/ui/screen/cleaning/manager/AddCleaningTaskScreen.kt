@@ -4,53 +4,60 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
 import com.example.safebite.ui.components.SubScreenTopBar
 import com.example.safebite.ui.theme.*
-import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.time.format.DateTimeParseException
 
+data class CleaningTaskDraft(
+    val cleaningArea: String,
+    val taskName: String,
+    val description: String,
+    val assignedStaff: String,
+    val dueDate: String,
+    val dueTime: String,
+    val frequency: String
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddCleaningTaskScreen(
+    initialDraft: CleaningTaskDraft? = null,
+    showTaskSuccess: Boolean = false,
+    remainingSeconds: Int = 0,
     onBack: () -> Unit,
-    onSave: () -> Unit = {}
+    onSave: (CleaningTaskDraft) -> Unit,
+    onDeleteCreatedTask: () -> Unit = {}
 ) {
-    var cleaningArea by remember { mutableStateOf("") }
-    var taskName by remember { mutableStateOf("") }
-    var description by remember { mutableStateOf("") }
-    var assignedStaff by remember { mutableStateOf("") }
-    var dueDate by remember { mutableStateOf("13/11/2026") }
-    var dueTime by remember { mutableStateOf("09:00 AM") }
-    var frequency by remember { mutableStateOf("") }
+    var cleaningArea by remember(initialDraft) { mutableStateOf(initialDraft?.cleaningArea ?: "") }
+    var taskName by remember(initialDraft) { mutableStateOf(initialDraft?.taskName ?: "") }
+    var description by remember(initialDraft) { mutableStateOf(initialDraft?.description ?: "") }
+    var assignedStaff by remember(initialDraft) { mutableStateOf(initialDraft?.assignedStaff ?: "") }
+    var dueDate by remember(initialDraft) { mutableStateOf(initialDraft?.dueDate ?: "13/11/2026") }
+    var dueTime by remember(initialDraft) { mutableStateOf(initialDraft?.dueTime ?: "09:00 AM") }
+    var frequency by remember(initialDraft) { mutableStateOf(initialDraft?.frequency ?: "") }
 
-    // Popup state
-    var showSuccessDialog by remember { mutableStateOf(false) }
-    var remainingSeconds by remember { mutableIntStateOf(60) }
+    //Error state
+    var cleaningAreaError by remember { mutableStateOf(false) }
+    var taskNameError by remember { mutableStateOf(false) }
+    var descriptionError by remember { mutableStateOf(false) }
+    var assignedStaffError by remember { mutableStateOf(false) }
+    var dueDateError by remember { mutableStateOf(false) }
+    var dueTimeError by remember { mutableStateOf(false) }
+    var frequencyError by remember { mutableStateOf(false) }
 
-    // Demo countdown
-    LaunchedEffect(showSuccessDialog) {
-        if (showSuccessDialog) {
-            while (remainingSeconds > 0) {
-                delay(1000L)
-                remainingSeconds--
-            }
+    var dueDateErrorMessage by remember { mutableStateOf("") }
+    var dueTimeErrorMessage by remember { mutableStateOf("") }
 
-            // Automatically return to Manager Task List
-            showSuccessDialog = false
-            onBack()
-        }
+    var showDeleteConfirmation by remember {
+        mutableStateOf(false)
     }
 
     val areas = listOf(
@@ -87,6 +94,18 @@ fun AddCleaningTaskScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Success notification
+            if (showTaskSuccess && remainingSeconds > 0) {
+                TaskSuccessNotification(
+                    remainingSeconds = remainingSeconds,
+                    onEdit = {},
+                    onDelete = {
+                        showDeleteConfirmation = true
+                    },
+                    showEditAction = false
+                )
+            }
+
             Text(
                 "Cleaning Area is the place to clean. Any active staff member can be assigned regardless of Work Area.",
                 color = TextSecondary,
@@ -98,22 +117,37 @@ fun AddCleaningTaskScreen(
                 value = cleaningArea,
                 options = areas,
                 placeholder = "Select cleaning area",
-                onSelect = { cleaningArea = it }
+                error = cleaningAreaError,
+                errorMessage = "Please select a cleaning area",
+                onSelect = {
+                    cleaningArea = it
+                    cleaningAreaError = false
+                }
             )
 
             FormInput(
                 label = "Task Name *",
                 value = taskName,
                 placeholder = "Enter task name",
-                onValueChange = { taskName = it }
+                error = taskNameError,
+                errorMessage = "Task name is required",
+                onValueChange = {
+                    taskName = it
+                    taskNameError = false
+                }
             )
 
             FormInput(
                 label = "Task Description *",
                 value = description,
                 placeholder = "Enter task description",
-                onValueChange = { description = it },
-                singleLine = false
+                singleLine = false,
+                error = descriptionError,
+                errorMessage = "Task description is required",
+                onValueChange = {
+                    description = it
+                    descriptionError = false
+                }
             )
 
             FormDropdown(
@@ -121,21 +155,38 @@ fun AddCleaningTaskScreen(
                 value = assignedStaff,
                 options = staff,
                 placeholder = "Select assigned staff",
-                onSelect = { assignedStaff = it }
+                error = assignedStaffError,
+                errorMessage = "Please assign a staff member",
+                onSelect = {
+                    assignedStaff = it
+                    assignedStaffError = false
+                }
             )
 
             FormInput(
                 label = "Due Date *",
                 value = dueDate,
                 placeholder = "DD/MM/YYYY",
-                onValueChange = { dueDate = it }
+                error = dueDateError,
+                errorMessage = dueDateErrorMessage,
+                onValueChange = {
+                    dueDate = it
+                    dueDateError = false
+                    dueDateErrorMessage = ""
+                }
             )
 
             FormInput(
                 label = "Due Time *",
                 value = dueTime,
-                placeholder = "HH:MM AM",
-                onValueChange = { dueTime = it }
+                placeholder = "HH:MM AM/PM",
+                error = dueTimeError,
+                errorMessage = dueTimeErrorMessage,
+                onValueChange = {
+                    dueTime = it
+                    dueTimeError = false
+                    dueTimeErrorMessage = ""
+                }
             )
 
             FormDropdown(
@@ -143,13 +194,97 @@ fun AddCleaningTaskScreen(
                 value = frequency,
                 options = frequencies,
                 placeholder = "Select frequency",
-                onSelect = { frequency = it }
+                error = frequencyError,
+                errorMessage = "Please select a frequency",
+                onSelect = {
+                    frequency = it
+                    frequencyError = false
+                }
             )
 
             Button(
                 onClick = {
-                    remainingSeconds = 60
-                    showSuccessDialog = true
+                    // Required field validation
+                    cleaningAreaError = cleaningArea.isBlank()
+                    taskNameError = taskName.isBlank()
+                    descriptionError = description.isBlank()
+                    assignedStaffError = assignedStaff.isBlank()
+                    frequencyError = frequency.isBlank()
+
+                    // Due Date validation
+                    val parsedDate = try {
+                        LocalDate.parse(
+                            dueDate.trim(),
+                            DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                        )
+                    } catch (e: DateTimeParseException) {
+                        null
+                    }
+
+                    dueDateError = false
+                    dueDateErrorMessage = ""
+
+                    if (dueDate.isBlank()) {
+                        dueDateError = true
+                        dueDateErrorMessage = "Due date is required"
+                    } else if (parsedDate == null) {
+                        dueDateError = true
+                        dueDateErrorMessage = "Please enter a valid date (DD/MM/YYYY)"
+                    } else if (parsedDate.isBefore(LocalDate.now())) {
+                        dueDateError = true
+                        dueDateErrorMessage = "Due date cannot be in the past"
+                    }
+
+                    // Due Time validation
+                    val parsedTime = try {
+                        LocalTime.parse(
+                            dueTime.trim().uppercase(),
+                            DateTimeFormatter.ofPattern("h:mm a")
+                        )
+                    } catch (e: DateTimeParseException) {
+                        null
+                    }
+
+                    dueTimeError = false
+                    dueTimeErrorMessage = ""
+
+                    if (dueTime.isBlank()) {
+                        dueTimeError = true
+                        dueTimeErrorMessage = "Due time is required"
+                    } else if (parsedTime == null) {
+                        dueTimeError = true
+                        dueTimeErrorMessage = "Please enter a valid time (e.g. 09:30 AM)"
+                    } else if (
+                        parsedDate != null &&
+                        parsedDate == LocalDate.now() &&
+                        !parsedTime.isAfter(LocalTime.now())
+                    ) {
+                        dueTimeError = true
+                        dueTimeErrorMessage = "Due time must be in the future"
+                    }
+
+                    val isValid =
+                        !cleaningAreaError &&
+                                !taskNameError &&
+                                !descriptionError &&
+                                !assignedStaffError &&
+                                !dueDateError &&
+                                !dueTimeError &&
+                                !frequencyError
+
+                    if (isValid) {
+                        onSave(
+                            CleaningTaskDraft(
+                                cleaningArea = cleaningArea.trim(),
+                                taskName = taskName.trim(),
+                                description = description.trim(),
+                                assignedStaff = assignedStaff,
+                                dueDate = dueDate.trim(),
+                                dueTime = dueTime.trim(),
+                                frequency = frequency
+                            )
+                        )
+                    }
                 },
                 modifier = Modifier
                     .fillMaxWidth()
@@ -164,142 +299,37 @@ fun AddCleaningTaskScreen(
         }
     }
 
-    // Success Popup
-    if (showSuccessDialog) {
-        val progress = remainingSeconds / 60f
-        val minutes = remainingSeconds / 60
-        val seconds = remainingSeconds % 60
-        val timeText = "%02d:%02d".format(minutes, seconds)
-
-        Dialog(
+    if (showDeleteConfirmation) {
+        AlertDialog(
             onDismissRequest = {
-                // Prevent accidental dismissal
-            }
-        ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = MaterialTheme.shapes.large,
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surface
-                )
-            ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                showDeleteConfirmation = false
+            },
+            title = {
+                Text("Delete Cleaning Task?")
+            },
+            text = {
+                Text("Are you sure you want to delete this newly created task?")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDeleteCreatedTask()
+                    }
                 ) {
-
-                    // Success icon and message
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.CheckCircle,
-                            contentDescription = null,
-                            tint = SuccessGreen,
-                            modifier = Modifier.size(44.dp)
-                        )
-
-                        Text(
-                            text = "Task Created Successfully!",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-
-                        Text(
-                            text = "You can edit or delete this task within 60 seconds.",
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
+                    Text("Delete", color = ErrorRed)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
                     }
-
-                    HorizontalDivider()
-
-                    // Countdown
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Time remaining",
-                            color = TextSecondary
-                        )
-
-                        Text(
-                            text = timeText,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (remainingSeconds <= 10)
-                                ErrorRed
-                            else
-                                PrimaryBlue
-                        )
-                    }
-
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(8.dp),
-                        color = if (remainingSeconds <= 10)
-                            ErrorRed
-                        else
-                            PrimaryBlue,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-
-                    // Edit and Delete buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = {
-                                // Close popup and return to existing form
-                                showSuccessDialog = false
-                            },
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(
-                                Icons.Default.Edit,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Edit")
-                        }
-
-                        Button(
-                            onClick = {
-                                // Prototype: simulate deletion
-                                showSuccessDialog = false
-                                onBack()
-                            },
-                            modifier = Modifier.weight(1f),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ErrorRed
-                            )
-                        ) {
-                            Icon(
-                                Icons.Default.Delete,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text("Delete")
-                        }
-                    }
-
-                    Text(
-                        text = "After the time expires, you will return to the cleaning task list.",
-                        color = TextSecondary,
-                        style = MaterialTheme.typography.bodySmall
-                    )
+                ) {
+                    Text("Cancel")
                 }
             }
-        }
+        )
     }
 }
 
@@ -309,7 +339,9 @@ private fun FormInput(
     value: String,
     placeholder: String,
     onValueChange: (String) -> Unit,
-    singleLine: Boolean = true
+    singleLine: Boolean = true,
+    error: Boolean = false,
+    errorMessage: String = ""
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Text(
@@ -325,7 +357,13 @@ private fun FormInput(
             placeholder = { Text(placeholder) },
             modifier = Modifier.fillMaxWidth(),
             singleLine = singleLine,
-            minLines = if (singleLine) 1 else 3
+            minLines = if (singleLine) 1 else 3,
+            isError = error,
+            supportingText = {
+                if (error) {
+                    Text(errorMessage)
+                }
+            }
         )
     }
 }
@@ -337,7 +375,9 @@ private fun FormDropdown(
     value: String,
     options: List<String>,
     placeholder: String,
-    onSelect: (String) -> Unit
+    onSelect: (String) -> Unit,
+    error: Boolean = false,
+    errorMessage: String = ""
 ) {
     var expanded by remember { mutableStateOf(false) }
 
@@ -364,7 +404,13 @@ private fun FormDropdown(
                 modifier = Modifier
                     .menuAnchor()
                     .fillMaxWidth(),
-                singleLine = true
+                singleLine = true,
+                isError = error,
+                supportingText = {
+                    if (error) {
+                        Text(errorMessage)
+                    }
+                }
             )
 
             ExposedDropdownMenu(

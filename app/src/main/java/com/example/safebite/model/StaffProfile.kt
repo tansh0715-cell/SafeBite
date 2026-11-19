@@ -18,6 +18,9 @@ data class StaffProfile(
 )
 
 /** Number of completed and pending cleaning tasks for one staff member. */
-data class TaskCount(val completed: Int = 0, val pending: Int = 0)
+data class TaskCount(
+    val completed: Int = 0,
+    val pending: Int = 0
+)
 
 val WORK_AREAS = listOf("Kitchen", "Food Prep", "Storage", "Front Counter", "Dining Area")

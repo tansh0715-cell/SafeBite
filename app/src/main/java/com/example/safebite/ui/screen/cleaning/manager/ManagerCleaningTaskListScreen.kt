@@ -10,6 +10,10 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -23,8 +27,16 @@ fun ManagerCleaningTaskListScreen(
     userId: String,
     onAddTask: () -> Unit,
     onOpenTask: (String) -> Unit,
+    showTaskSuccess: Boolean,
+    remainingSeconds: Int,
+    onEditCreatedTask: () -> Unit,
+    onDeleteCreatedTask: () -> Unit,
     viewModel: CleaningTaskViewModel = viewModel()
 ) {
+    var showDeleteConfirmation by remember {
+        mutableStateOf(false)
+    }
+
     LaunchedEffect(Unit) {
         viewModel.loadTasks(
             isManager = true,
@@ -86,6 +98,20 @@ fun ManagerCleaningTaskListScreen(
                     )
                 }
 
+                // Success notification
+                if (showTaskSuccess && remainingSeconds > 0) {
+                    item {
+                        TaskSuccessNotification(
+                            remainingSeconds = remainingSeconds,
+                            onEdit = onEditCreatedTask,
+                            onDelete = {
+                                showDeleteConfirmation = true
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+
                 // Task List
                 when {
                     viewModel.isLoading -> {
@@ -129,7 +155,7 @@ fun ManagerCleaningTaskListScreen(
                 }
             }
 
-        // Keep the original Add Task button
+        //Add Task button
         ExtendedFloatingActionButton(
             onClick = onAddTask,
             containerColor = PrimaryBlue,
@@ -146,6 +172,44 @@ fun ManagerCleaningTaskListScreen(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(16.dp)
+        )
+    }
+
+    if (showDeleteConfirmation) {
+        AlertDialog(
+            onDismissRequest = {
+                showDeleteConfirmation = false
+            },
+            title = {
+                Text("Delete Cleaning Task?")
+            },
+            text = {
+                Text(
+                    "Are you sure you want to delete this newly created task?"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                        onDeleteCreatedTask()
+                    }
+                ) {
+                    Text(
+                        "Delete",
+                        color = ErrorRed
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirmation = false
+                    }
+                ) {
+                    Text("Cancel")
+                }
+            }
         )
     }
 }

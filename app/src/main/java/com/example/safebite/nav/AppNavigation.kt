@@ -18,8 +18,7 @@ import com.example.safebite.model.UserProfile
 import com.example.safebite.model.UserRole
 import com.example.safebite.ui.components.LocalMessenger
 import com.example.safebite.ui.components.Messenger
-import com.example.safebite.ui.screen.CleaningTaskScreen
-import com.example.safebite.ui.screen.FoodStorageScreen
+import com.example.safebite.ui.screen.foodstorage.FoodStorageScreen
 import com.example.safebite.ui.screen.ReportGenerationScreen
 import com.example.safebite.ui.screen.ReportIssueScreen
 import com.example.safebite.ui.screen.StaffManagementScreen
@@ -32,13 +31,17 @@ import com.example.safebite.ui.screen.staff.StaffTaskSummaryScreen
 import com.example.safebite.ui.screen.cleaning.manager.ManagerCleaningTaskListScreen
 import com.example.safebite.ui.screen.cleaning.CleaningTaskDetailRoute
 import com.example.safebite.ui.screen.cleaning.manager.AddCleaningTaskScreen
+import com.example.safebite.ui.screen.cleaning.manager.CleaningTaskDraft
 import com.example.safebite.ui.screen.cleaning.staff.StaffCleaningTaskListScreen
+import com.example.safebite.ui.screen.foodstorage.FoodStorageDetailScreen
+import com.example.safebite.ui.screen.foodstorage.FoodStorageFormScreen
 import com.example.safebite.ui.screen.vaccination.ManagerVaccinationListScreen
 import com.example.safebite.ui.screen.vaccination.VaccinationDetailScreen
 import com.example.safebite.ui.screen.vaccination.VaccinationFormScreen
 import com.example.safebite.ui.theme.BackgroundWhite
 import com.example.safebite.ui.theme.PrimaryBlue
 import com.example.safebite.ui.theme.TextSecondary
+import kotlinx.coroutines.delay
 
 // Inner pages (no bottom bar)
 object Routes {
@@ -93,6 +96,25 @@ fun AppNavigation(
     val mainRoutes = getNavigationItems(userRole).map { it.route }
     val onMainPage = currentRoute in mainRoutes
 
+    // Temporary task notification state
+    var showTaskSuccess by remember { mutableStateOf(false) }
+    var remainingSeconds by remember { mutableIntStateOf(60) }
+    var createdTaskDraft by remember { mutableStateOf<CleaningTaskDraft?>(null) }
+    var editingCreatedTask by remember { mutableStateOf(false) }
+
+    // Countdown continues even when the Add screen is open
+    LaunchedEffect(showTaskSuccess) {
+        while (showTaskSuccess && remainingSeconds > 0) {
+            delay(1000L)
+            remainingSeconds--
+        }
+
+        if (showTaskSuccess && remainingSeconds <= 0) {
+            showTaskSuccess = false
+            createdTaskDraft = null
+        }
+    }
+
     CompositionLocalProvider(LocalMessenger provides messenger) {
         Scaffold(
             topBar = {
@@ -132,8 +154,27 @@ fun AppNavigation(
                     if (isManager) {
                         ManagerCleaningTaskListScreen(
                             userId = user.id,
-                            onAddTask = { navController.navigate(Routes.ADD_CLEANING_TASK) },
-                            onOpenTask = { taskId -> navController.navigate(Routes.cleaningTaskDetail(taskId)) }
+
+                            onAddTask = {
+                                editingCreatedTask = false
+                                navController.navigate(Routes.ADD_CLEANING_TASK)
+                            },
+
+                            onOpenTask = { taskId ->
+                                navController.navigate(Routes.cleaningTaskDetail(taskId))
+                            },
+
+                            showTaskSuccess = showTaskSuccess, remainingSeconds = remainingSeconds,
+
+                            onEditCreatedTask = {
+                                editingCreatedTask = true
+                                navController.navigate(Routes.ADD_CLEANING_TASK)
+                            },
+
+                            onDeleteCreatedTask = {
+                                showTaskSuccess = false
+                                createdTaskDraft = null
+                            }
                         )
                     } else {
                         StaffCleaningTaskListScreen(
@@ -143,7 +184,59 @@ fun AppNavigation(
                         )
                     }
                 }
-                composable("FOOD_STORAGE") { FoodStorageScreen() }
+                composable("FOOD_STORAGE") {
+                    FoodStorageScreen(
+                        userId = user.id,
+                        onAddRecord = {
+                            navController.navigate("ADD_FOOD_RECORD")
+                        },
+                        onEditRecord = { recordId ->
+                            navController.navigate("ADD_FOOD_RECORD?recordId=$recordId")
+                        },
+                        onOpenRecord = { recordId ->
+                            navController.navigate("FOOD_STORAGE_DETAIL/$recordId")
+                        }
+                    )
+                }
+                composable(
+                    route = "ADD_FOOD_RECORD?recordId={recordId}",
+                    arguments = listOf(
+                        navArgument("recordId") {
+                            type = NavType.StringType
+                            nullable = true
+                            defaultValue = null
+                        }
+                    )
+                ) { backStackEntry ->
+                    FoodStorageFormScreen(
+                        recordId = backStackEntry.arguments?.getString("recordId"),
+                        onBack = {
+                            navController.popBackStack()
+                        },
+                        onSave = { formData ->
+                            navController.popBackStack()
+                        }
+                    )
+                }
+                composable(
+                    route = "FOOD_STORAGE_DETAIL/{recordId}",
+                    arguments = listOf(
+                        navArgument("recordId") {
+                            type = NavType.StringType
+                        }
+                    )
+                ) { backStackEntry ->
+                    FoodStorageDetailScreen(
+                        recordId = backStackEntry.arguments?.getString("recordId") ?: "",
+                        onBack = {
+                            navController.popBackStack()
+                        },
+                        onEdit = { recordId ->
+                            navController.navigate("ADD_FOOD_RECORD?recordId=$recordId")
+                        }
+                    )
+                }
+
                 composable("REPORT_ISSUE") { ReportIssueScreen() }
                 composable("REPORT_GENERATION") { ReportGenerationScreen() }
 
@@ -193,9 +286,45 @@ fun AppNavigation(
                 }
                 
                 // ----- Cleaning Task Management -----
+
                 composable(Routes.ADD_CLEANING_TASK) {
                     AddCleaningTaskScreen(
-                        onBack = { navController.popBackStack() }
+                        initialDraft = if (editingCreatedTask) {
+                            createdTaskDraft
+                        } else {
+                            null
+                        },
+
+                        showTaskSuccess = showTaskSuccess,
+                        remainingSeconds = remainingSeconds,
+
+                        onBack = {
+                            editingCreatedTask = false
+                            navController.popBackStack()
+                        },
+
+                        onSave = { draft ->
+                            createdTaskDraft = draft
+
+                            // Every successful save starts a fresh 60-second period
+                            remainingSeconds = 60
+                            showTaskSuccess = true
+
+                            editingCreatedTask = false
+
+                            // Do not navigate back.
+                            // Stay on Add Cleaning Task Form.
+                        },
+
+                        onDeleteCreatedTask = {
+                            showTaskSuccess = false
+                            remainingSeconds = 0
+                            createdTaskDraft = null
+                            editingCreatedTask = false
+
+                            // Return to Cleaning Task List after deletion
+                            navController.popBackStack()
+                        }
                     )
                 }
 
