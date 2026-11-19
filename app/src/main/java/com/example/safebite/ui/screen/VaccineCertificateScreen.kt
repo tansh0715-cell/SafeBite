@@ -44,7 +44,7 @@ class MyVaccinationViewModel : ViewModel() {
     }
 }
 
-/** Staff main page: my typhoid vaccination records. The whole page scrolls, so it works in landscape. */
+/** Staff main page: my typhoid vaccination record. The whole page scrolls, so it works in landscape. */
 @Composable
 fun VaccineCertificateScreen(
     userId: String = "",
@@ -54,7 +54,7 @@ fun VaccineCertificateScreen(
 ) {
     LaunchedEffect(userId) { if (userId.isNotEmpty()) vm.load(userId) }
 
-    // Short message about the latest record
+    // Short message about the record
     val latest = vm.records.firstOrNull()
     val banner = when (latest?.displayStatus()) {
         null -> if (!vm.isLoading && vm.error == null) "You have no vaccination record yet. Please add one." to ErrorRed else null
@@ -75,20 +75,23 @@ fun VaccineCertificateScreen(
             when {
                 vm.isLoading -> item { ListLoading() }
                 vm.error != null -> item { ErrorBox(vm.error!!) { vm.load(userId) } }
-                vm.records.isEmpty() -> item { EmptyBox("No records yet") }
+                vm.records.isEmpty() -> item { EmptyBox("No record yet") }
                 else -> items(vm.records, key = { it.id }) { r ->
                     VaccinationCard(r, showName = false) { onOpenRecord(r.id) }
                 }
             }
         }
 
-        ExtendedFloatingActionButton(
-            onClick = onAddRecord,
-            containerColor = PrimaryBlue,
-            contentColor = androidx.compose.ui.graphics.Color.White,
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text("Add record") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
-        )
+        // Only one anti-typhoid record per staff. After that, staff open the record and press "Renew record".
+        if (!vm.isLoading && vm.error == null && vm.records.isEmpty()) {
+            ExtendedFloatingActionButton(
+                onClick = onAddRecord,
+                containerColor = PrimaryBlue,
+                contentColor = androidx.compose.ui.graphics.Color.White,
+                icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                text = { Text("Add record") },
+                modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
+            )
+        }
     }
 }
