@@ -74,7 +74,7 @@ fun StaffCleaningTaskListScreen(
             }
 
             item {
-                ScrollableFilterChipRow(
+                FilterChipRow(
                     options = viewModel.statusFilters,
                     selected = viewModel.statusFilter,
                     onSelect = { viewModel.statusFilter = it }

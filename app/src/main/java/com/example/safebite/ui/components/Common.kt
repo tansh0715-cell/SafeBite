@@ -258,29 +258,6 @@ private fun SafeFilterChip(text: String, selected: Boolean, onClick: () -> Unit,
     }
 }
 
-/**
- * Filter chips displayed in a single, horizontally scrollable row.
- */
-@Composable
-fun ScrollableFilterChipRow(options: List<String>, selected: String, onSelect: (String) -> Unit) {
-    LazyRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(options) { option ->
-            FilterChip(
-                selected = option == selected,
-                onClick = { onSelect(option) },
-                label = { Text(option) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = SecondaryBlue,
-                    selectedLabelColor = PrimaryBlue
-                )
-            )
-        }
-    }
-}
-
 // ---------- Form fields ----------
 
 @Composable
