@@ -18,14 +18,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.platform.LocalContext
 import coil3.compose.AsyncImage
 import com.example.safebite.data.foodstorage.FoodStorageRepository
+import com.example.safebite.ui.components.DateField
+import com.example.safebite.ui.components.FormField
+import com.example.safebite.ui.components.PrimaryButton
 import com.example.safebite.ui.components.SubScreenTopBar
 import com.example.safebite.ui.theme.*
-import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -49,8 +49,8 @@ fun FoodStorageFormScreen(
 
     var foodName by remember { mutableStateOf("") }
     var storageLocation by remember { mutableStateOf("") }
-    var purchaseDate by remember { mutableStateOf(LocalDate.now()) }
-    var expiryDate by remember { mutableStateOf(LocalDate.now()) }
+    var purchaseDate by remember { mutableStateOf<LocalDate?>(LocalDate.now()) }
+    var expiryDate by remember { mutableStateOf<LocalDate?>(null) }
     var remarks by remember { mutableStateOf("") }
     var selectedPhoto by remember { mutableStateOf<Uri?>(null) }
 
@@ -197,43 +197,27 @@ fun FoodStorageFormScreen(
                 )
 
                 // Purchase Date
-                OutlinedTextField(
-                    value = purchaseDate.format(displayDateFormatter),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Purchase Date *") },
-                    trailingIcon = {
-                        TextButton(
-                            onClick = {
-                                showPurchasePicker = true
-                            }
-                        ) {
-                            Text("Select")
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
+                DateField(
+                    label = "Purchase Date",
+                    value = purchaseDate,
+                    onValueChange = { purchaseDate = it },
+                    required = true
                 )
 
                 // Expiry Date
-                OutlinedTextField(
-                    value = expiryDate.format(displayDateFormatter),
-                    onValueChange = {},
-                    readOnly = true,
-                    label = { Text("Expiry Date *") },
-                    trailingIcon = {
-                        TextButton(onClick = { showExpiryPicker = true }) {
-                            Text("Select")
-                        }
+                DateField(
+                    label = "Expiry Date",
+                    value = expiryDate,
+                    onValueChange = {
+                        expiryDate = it
+                        expiryDateError = purchaseDate?.let { purchase ->
+                            it.isBefore(purchase)
+                        } ?: false
                     },
-                    supportingText = {
-                        if (expiryDateError) {
-                            Text("Expiry date cannot be earlier than purchase date")
-                        }
-                    },
-                    isError = expiryDateError,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(10.dp)
+                    required = true,
+                    error = if (expiryDateError) {
+                        "Expiry date cannot be earlier than purchase date"
+                    } else null
                 )
 
                 // Food Photo
@@ -355,16 +339,13 @@ fun FoodStorageFormScreen(
                 }
 
                 // Remarks
-                OutlinedTextField(
+                FormField(
+                    label = "Remarks",
                     value = remarks,
                     onValueChange = { remarks = it },
-                    label = { Text("Remarks") },
-                    placeholder = { Text("Enter remarks (optional)") },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 100.dp),
-                    minLines = 3,
-                    shape = RoundedCornerShape(10.dp)
+                    hint = "Enter remarks (optional)",
+                    singleLine = false,
+                    minLines = 3
                 )
             }
         }
@@ -373,121 +354,35 @@ fun FoodStorageFormScreen(
         Surface(
             color = BackgroundWhite
         ) {
-            Button(
+            PrimaryButton(
+                text = if (isEditing) "Update Record" else "Save Record",
                 onClick = {
                     foodNameError = foodName.isBlank()
                     locationError = storageLocation.isBlank()
-                    expiryDateError = expiryDate.isBefore(purchaseDate)
+
+                    expiryDateError = expiryDate == null ||
+                            expiryDate!!.isBefore(purchaseDate!!)
 
                     val valid =
-                        !foodNameError && !locationError && !expiryDateError
+                        !foodNameError &&
+                                !locationError &&
+                                !expiryDateError
 
                     if (valid) {
                         onSave(
                             FoodStorageFormData(
                                 foodName = foodName.trim(),
                                 storageLocation = storageLocation.trim(),
-                                purchaseDate = purchaseDate.format(
-                                    databaseDateFormatter
-                                ),
-                                expiryDate = expiryDate.format(
-                                    databaseDateFormatter
-                                ),
+                                purchaseDate = purchaseDate!!.format(databaseDateFormatter),
+                                expiryDate = expiryDate!!.format(databaseDateFormatter),
                                 foodPhotoUri = selectedPhoto?.toString(),
                                 remarks = remarks.trim()
                             )
                         )
                     }
                 },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
-                    .height(48.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryBlue
-                ),
-                shape = RoundedCornerShape(10.dp)
-            ) {
-                Text(if (isEditing) "Update Record" else "Save Record")
-            }
-        }
-    }
-
-    // Purchase Date Picker
-    if (showPurchasePicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = purchaseDate
-                .atStartOfDay(ZoneId.of("UTC"))
-                .toInstant()
-                .toEpochMilli()
-        )
-
-        DatePickerDialog(
-            onDismissRequest = { showPurchasePicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        datePickerState.selectedDateMillis?.let { millis ->
-                            purchaseDate = Instant.ofEpochMilli(millis)
-                                .atZone(ZoneId.of("UTC"))
-                                .toLocalDate()
-                            expiryDateError = expiryDate.isBefore(purchaseDate)
-                        }
-                        showPurchasePicker = false
-                    }
-                ) {
-                    Text("OK")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showPurchasePicker = false }) {
-                    Text("Cancel")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
-
-    // Expiry Date Picker
-    if (showExpiryPicker) {
-        val datePickerState = rememberDatePickerState(
-            initialSelectedDateMillis = expiryDate
-                .atStartOfDay(ZoneId.of("UTC"))
-                .toInstant()
-                .toEpochMilli()
-        )
-
-        DatePickerDialog(
-            onDismissRequest = { showExpiryPicker = false },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val selectedMillis = datePickerState.selectedDateMillis
-
-                        // Close the DatePicker first
-                        showExpiryPicker = false
-
-                        // Update selected date
-                        if (selectedMillis != null) {
-                            expiryDate = Instant.ofEpochMilli(selectedMillis)
-                                .atZone(ZoneId.of("UTC"))
-                                .toLocalDate()
-
-                            expiryDateError = expiryDate.isBefore(purchaseDate)
-                        }
-                    }
-                ) {
-                    Text("OK")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExpiryPicker = false }) {
-                    Text("Cancel")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+            )
         }
     }
 }

@@ -11,6 +11,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 
 import androidx.compose.ui.unit.dp
+import com.example.safebite.ui.components.DropdownField
+import com.example.safebite.ui.components.FormField
+import com.example.safebite.ui.components.PrimaryButton
 import com.example.safebite.ui.components.SubScreenTopBar
 import com.example.safebite.ui.theme.*
 import java.time.LocalDate
@@ -131,13 +134,13 @@ fun AddCleaningTaskScreen(
                 style = MaterialTheme.typography.bodySmall
             )
 
-            FormDropdown(
-                label = "Cleaning Area *",
-                value = cleaningArea,
+            DropdownField(
+                label = "Cleaning Area",
+                selected = cleaningArea,
                 options = areas,
                 placeholder = "Select cleaning area",
-                error = cleaningAreaError,
-                errorMessage = "Please select a cleaning area",
+                required = true,
+                error = if (cleaningAreaError) "Please select a cleaning area" else null,
                 enabled = isFormEditable,
                 onSelect = {
                     cleaningArea = it
@@ -145,40 +148,39 @@ fun AddCleaningTaskScreen(
                 }
             )
 
-            FormInput(
-                label = "Task Name *",
+            FormField(
+                label = "Task Name",
                 value = taskName,
-                placeholder = "Enter task name",
-                error = taskNameError,
-                errorMessage = "Task name is required",
-                enabled = isFormEditable,
                 onValueChange = {
                     taskName = it
                     taskNameError = false
-                }
+                },
+                placeholder = "Enter task name",
+                error = if (taskNameError) "Task name is required" else null,
+                enabled = isFormEditable
             )
 
-            FormInput(
-                label = "Task Description *",
+            FormField(
+                label = "Task Description",
                 value = description,
-                placeholder = "Enter task description",
-                singleLine = false,
-                error = descriptionError,
-                errorMessage = "Task description is required",
-                enabled = isFormEditable,
                 onValueChange = {
                     description = it
                     descriptionError = false
-                }
+                },
+                placeholder = "Enter task description",
+                singleLine = false,
+                minLines = 3,
+                error = if (descriptionError) "Task description is required" else null,
+                enabled = isFormEditable
             )
 
-            FormDropdown(
-                label = "Assigned Staff *",
-                value = assignedStaff,
+            DropdownField(
+                label = "Assigned Staff",
+                selected = assignedStaff,
                 options = staff,
                 placeholder = "Select assigned staff",
-                error = assignedStaffError,
-                errorMessage = "Please assign a staff member",
+                required = true,
+                error = if (assignedStaffError) "Please assign a staff member" else null,
                 enabled = isFormEditable,
                 onSelect = {
                     assignedStaff = it
@@ -186,41 +188,39 @@ fun AddCleaningTaskScreen(
                 }
             )
 
-            FormInput(
-                label = "Due Date *",
+            FormField(
+                label = "Due Date",
                 value = dueDate,
-                placeholder = "DD/MM/YYYY",
-                error = dueDateError,
-                errorMessage = dueDateErrorMessage,
-                enabled = isFormEditable,
                 onValueChange = {
                     dueDate = it
                     dueDateError = false
                     dueDateErrorMessage = ""
-                }
+                },
+                placeholder = "DD/MM/YYYY",
+                error = if (dueDateError) dueDateErrorMessage else null,
+                enabled = isFormEditable
             )
 
-            FormInput(
-                label = "Due Time *",
+            FormField(
+                label = "Due Time",
                 value = dueTime,
-                placeholder = "HH:MM AM/PM",
-                error = dueTimeError,
-                errorMessage = dueTimeErrorMessage,
-                enabled = isFormEditable,
                 onValueChange = {
                     dueTime = it
                     dueTimeError = false
                     dueTimeErrorMessage = ""
-                }
+                },
+                placeholder = "HH:MM AM/PM",
+                error = if (dueTimeError) dueTimeErrorMessage else null,
+                enabled = isFormEditable
             )
 
-            FormDropdown(
-                label = "Frequency *",
-                value = frequency,
+            DropdownField(
+                label = "Frequency",
+                selected = frequency,
                 options = frequencies,
                 placeholder = "Select frequency",
-                error = frequencyError,
-                errorMessage = "Please select a frequency",
+                required = true,
+                error = if (frequencyError) "Please select a frequency" else null,
                 enabled = isFormEditable,
                 onSelect = {
                     frequency = it
@@ -228,7 +228,8 @@ fun AddCleaningTaskScreen(
                 }
             )
 
-            Button(
+            PrimaryButton(
+                text = "Save task",
                 onClick = {
                     // Required field validation
                     cleaningAreaError = cleaningArea.isBlank()
@@ -314,18 +315,8 @@ fun AddCleaningTaskScreen(
                     }
                 },
                 enabled = isFormEditable,
-
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp),
-
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = PrimaryBlue
-                ),
-                shape = MaterialTheme.shapes.medium
-            ) {
-                Text("Save task")
-            }
+                modifier = Modifier.fillMaxWidth().height(48.dp),
+            )
         }
     }
 
@@ -360,109 +351,5 @@ fun AddCleaningTaskScreen(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun FormInput(
-    label: String,
-    value: String,
-    placeholder: String,
-    onValueChange: (String) -> Unit,
-    singleLine: Boolean = true,
-    error: Boolean = false,
-    errorMessage: String = "",
-    enabled: Boolean = true
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary
-        )
-
-        OutlinedTextField(
-            value = value,
-            onValueChange = onValueChange,
-            placeholder = { Text(placeholder) },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = singleLine,
-            minLines = if (singleLine) 1 else 3,
-            isError = error,
-            enabled = enabled,
-            supportingText = {
-                if (error) {
-                    Text(errorMessage)
-                }
-            }
-        )
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun FormDropdown(
-    label: String,
-    value: String,
-    options: List<String>,
-    placeholder: String,
-    onSelect: (String) -> Unit,
-    error: Boolean = false,
-    errorMessage: String = "",
-    enabled: Boolean = true
-) {
-    var expanded by remember { mutableStateOf(false) }
-
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = TextPrimary
-        )
-
-        ExposedDropdownMenuBox(
-            expanded = expanded,
-            onExpandedChange = { if(enabled){ expanded = !expanded }}
-        ) {
-            OutlinedTextField(
-                enabled = enabled,
-                value = value,
-                onValueChange = {},
-                readOnly = true,
-                placeholder = { Text(placeholder) },
-                trailingIcon = {
-                    ExposedDropdownMenuDefaults.TrailingIcon(expanded)
-                },
-                modifier = Modifier
-                    .menuAnchor()
-                    .fillMaxWidth(),
-                singleLine = true,
-                isError = error,
-                supportingText = {
-                    if (error) {
-                        Text(errorMessage)
-                    }
-                }
-            )
-
-            if (enabled) {
-                ExposedDropdownMenu(
-                    expanded = expanded,
-                    onDismissRequest = { expanded = false }
-                ) {
-                    options.forEach { option ->
-                        DropdownMenuItem(
-                            text = { Text(option) },
-                            onClick = {
-                                onSelect(option)
-                                expanded = false
-                            }
-                        )
-                    }
-                }
-            }
-        }
     }
 }

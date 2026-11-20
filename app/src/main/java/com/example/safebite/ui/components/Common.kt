@@ -296,7 +296,8 @@ fun FormField(
     enabled: Boolean = true,
     singleLine: Boolean = true,
     minLines: Int = 1,
-    isPassword: Boolean = false
+    isPassword: Boolean = false,
+    placeholder: String? = null
 ) {
     var showPassword by remember { mutableStateOf(false) }
     OutlinedTextField(
@@ -315,7 +316,8 @@ fun FormField(
         enabled = enabled,
         singleLine = singleLine,
         minLines = minLines,
-        modifier = modifier.fillMaxWidth()
+        modifier = modifier.fillMaxWidth(),
+        placeholder = placeholder?.let { { Text(it) } }
     )
 }
 
@@ -326,7 +328,9 @@ fun DropdownField(
     selected: String,
     onSelect: (String) -> Unit,
     required: Boolean = false,
-    error: String? = null
+    error: String? = null,
+    placeholder: String? = null,
+    enabled: Boolean = true
 ) {
     var expanded by remember { mutableStateOf(false) }
     var fieldWidth by remember { mutableStateOf(0.dp) }
@@ -336,6 +340,7 @@ fun DropdownField(
             value = selected,
             onValueChange = {},
             readOnly = true,
+            enabled = enabled,
             label = { Text(if (required) "$label *" else label) },
             placeholder = { Text("Select ${label.lowercase()}") },
             trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
@@ -345,7 +350,9 @@ fun DropdownField(
                 .fillMaxWidth()
                 .onGloballyPositioned { fieldWidth = with(density) { it.size.width.toDp() } }
         )
-        Box(Modifier.matchParentSize().clickable { expanded = true })
+        if (enabled) {
+            Box(Modifier.matchParentSize().clickable { expanded = true })
+        }
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },

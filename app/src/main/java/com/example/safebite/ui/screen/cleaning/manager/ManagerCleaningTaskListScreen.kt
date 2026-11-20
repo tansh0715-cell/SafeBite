@@ -91,7 +91,7 @@ fun ManagerCleaningTaskListScreen(
 
                 // Status Filter
                 item {
-                    ScrollableFilterChipRow(
+                    FilterChipRow(
                         options = viewModel.statusFilters,
                         selected = viewModel.statusFilter,
                         onSelect = { viewModel.statusFilter = it }
