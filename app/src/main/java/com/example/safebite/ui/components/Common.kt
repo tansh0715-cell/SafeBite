@@ -35,6 +35,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -65,6 +66,8 @@ object Formats {
 
     fun date(iso: String?): String =
         iso?.let { runCatching { LocalDate.parse(it.take(10)).format(dateFmt) }.getOrDefault(it) } ?: "-"
+
+    fun dateTime(value: LocalDateTime): String = value.format(dateTimeFmt)
 
     fun dateTime(iso: String?): String =
         iso?.let {

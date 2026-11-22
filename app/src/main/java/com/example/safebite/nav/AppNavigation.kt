@@ -19,8 +19,10 @@ import com.example.safebite.model.UserRole
 import com.example.safebite.ui.components.LocalMessenger
 import com.example.safebite.ui.components.Messenger
 import com.example.safebite.ui.screen.foodstorage.FoodStorageScreen
-import com.example.safebite.ui.screen.ReportGenerationScreen
-import com.example.safebite.ui.screen.ReportIssueScreen
+import com.example.safebite.ui.screen.hygiene.HygieneReportDetailRoute
+import com.example.safebite.ui.screen.hygiene.HygieneReportListScreen
+import com.example.safebite.ui.screen.hygiene.ReportIssueFormScreen
+import com.example.safebite.ui.screen.report.ReportGenerationScreen
 import com.example.safebite.ui.screen.StaffManagementScreen
 import com.example.safebite.ui.screen.VaccineCertificateScreen
 import com.example.safebite.ui.screen.profile.ChangePasswordScreen
@@ -55,9 +57,12 @@ object Routes {
     const val CHANGE_PASSWORD = "CHANGE_PASSWORD"
     const val ADD_CLEANING_TASK = "ADD_CLEANING_TASK"
     const val CLEANING_TASK_DETAIL = "CLEANING_TASK_DETAIL/{taskId}"
+    const val REPORT_ISSUE_FORM = "REPORT_ISSUE_FORM"
+    const val HYGIENE_REPORT_DETAIL = "HYGIENE_REPORT_DETAIL/{reportId}"
 
     fun staffDetail(id: String) = "STAFF_DETAIL/$id"
     fun cleaningTaskDetail(id: String) = "CLEANING_TASK_DETAIL/$id"
+    fun hygieneReportDetail(id: String) = "HYGIENE_REPORT_DETAIL/$id"
     fun vaccinationDetail(id: String) = "VACCINATION_DETAIL/$id"
     fun vaccinationForm(recordId: String? = null) =
         if (recordId == null) "VACCINATION_FORM" else "VACCINATION_FORM?recordId=$recordId"
@@ -101,6 +106,7 @@ fun AppNavigation(
     var remainingSeconds by remember { mutableIntStateOf(60) }
     var createdTaskDraft by remember { mutableStateOf<CleaningTaskDraft?>(null) }
     var editingCreatedTask by remember { mutableStateOf(false) }
+    var hygieneRefreshKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(showTaskSuccess) {
         while (showTaskSuccess && remainingSeconds > 0) {
@@ -244,7 +250,43 @@ fun AppNavigation(
                     )
                 }
 
-                composable("REPORT_ISSUE") { ReportIssueScreen() }
+                composable("REPORT_ISSUE") {
+                    HygieneReportListScreen(
+                        userId = user.id,
+                        isManager = isManager,
+                        refreshKey = hygieneRefreshKey,
+                        onOpenReport = { reportId ->
+                            navController.navigate(Routes.hygieneReportDetail(reportId))
+                        },
+                        onReportIssue = {
+                            navController.navigate(Routes.REPORT_ISSUE_FORM)
+                        }
+                    )
+                }
+
+                composable(Routes.REPORT_ISSUE_FORM) {
+                    ReportIssueFormScreen(
+                        staffId = user.id,
+                        onBack = { navController.popBackStack() },
+                        onSubmitted = {
+                            hygieneRefreshKey++
+                            navController.popBackStack()
+                        }
+                    )
+                }
+
+                composable(
+                    Routes.HYGIENE_REPORT_DETAIL,
+                    arguments = listOf(navArgument("reportId") { type = NavType.StringType })
+                ) { entry ->
+                    HygieneReportDetailRoute(
+                        reportId = entry.arguments?.getString("reportId") ?: "",
+                        isManager = isManager,
+                        onBack = { navController.popBackStack() },
+                        onReportChanged = { hygieneRefreshKey++ }
+                    )
+                }
+
                 composable("REPORT_GENERATION") { ReportGenerationScreen() }
 
                 composable("STAFF_MANAGEMENT") {
