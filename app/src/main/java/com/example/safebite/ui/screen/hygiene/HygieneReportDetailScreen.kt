@@ -3,6 +3,8 @@ package com.example.safebite.ui.screen.hygiene
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -11,6 +13,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,6 +26,7 @@ import com.example.safebite.model.HygieneReportStatus
 import com.example.safebite.ui.components.*
 import com.example.safebite.ui.theme.*
 import com.example.safebite.viewmodel.HygieneReportDetailViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun HygieneReportDetailRoute(
@@ -84,6 +88,7 @@ private fun HygieneReportDetailContent(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundLight)
+            .imePadding()
     ) {
         SubScreenTopBar(
             title = if (isManager) "Review report" else "Report details",
@@ -260,6 +265,15 @@ private fun ManagerActionSection(
     onMarkActionTaken: () -> Unit
 ) {
     val error = vm.correctiveActionError
+    val actionRequester = remember { BringIntoViewRequester() }
+    var actionFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(actionFocused) {
+        if (actionFocused) {
+            delay(350L)
+            actionRequester.bringIntoView()
+        }
+    }
 
     Text(
         text = "Corrective action *",
@@ -299,7 +313,10 @@ private fun ManagerActionSection(
         },
         minLines = 4,
         maxLines = 8,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .bringIntoViewRequester(actionRequester)
+            .onFocusChanged { actionFocused = it.isFocused },
         shape = RoundedCornerShape(10.dp)
     )
 

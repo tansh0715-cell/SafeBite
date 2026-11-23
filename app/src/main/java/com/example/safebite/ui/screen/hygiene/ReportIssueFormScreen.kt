@@ -10,6 +10,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -19,6 +21,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -34,6 +37,7 @@ import com.example.safebite.ui.components.*
 import com.example.safebite.ui.theme.*
 import com.example.safebite.viewmodel.ReportIssueViewModel
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -51,6 +55,16 @@ fun ReportIssueFormScreen(
     var showLeaveConfirmation by remember { mutableStateOf(false) }
     var pendingCameraUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var pendingCameraName by rememberSaveable { mutableStateOf<String?>(null) }
+
+    val descriptionRequester = remember { BringIntoViewRequester() }
+    var descriptionFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(descriptionFocused) {
+        if (descriptionFocused) {
+            delay(350L)
+            descriptionRequester.bringIntoView()
+        }
+    }
 
     val galleryPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -108,6 +122,7 @@ fun ReportIssueFormScreen(
         modifier = Modifier
             .fillMaxSize()
             .background(BackgroundLight)
+            .imePadding()
     ) {
         SubScreenTopBar(
             title = "Report an issue",
@@ -119,7 +134,6 @@ fun ReportIssueFormScreen(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .imePadding()
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -167,7 +181,10 @@ fun ReportIssueFormScreen(
                 },
                 minLines = 4,
                 maxLines = 8,
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .bringIntoViewRequester(descriptionRequester)
+                    .onFocusChanged { descriptionFocused = it.isFocused },
                 shape = RoundedCornerShape(10.dp)
             )
 
