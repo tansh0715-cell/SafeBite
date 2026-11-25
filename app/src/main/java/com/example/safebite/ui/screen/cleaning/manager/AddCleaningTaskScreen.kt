@@ -1,5 +1,6 @@
 package com.example.safebite.ui.screen.cleaning.manager
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,6 +12,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 
 import androidx.compose.ui.unit.dp
+import com.example.safebite.ui.components.ConfirmDialog
+import com.example.safebite.ui.components.DateField
 import com.example.safebite.ui.components.DropdownField
 import com.example.safebite.ui.components.FormField
 import com.example.safebite.ui.components.PrimaryButton
@@ -48,7 +51,7 @@ fun AddCleaningTaskScreen(
     var taskName by remember(initialDraft) { mutableStateOf(initialDraft?.taskName ?: "") }
     var description by remember(initialDraft) { mutableStateOf(initialDraft?.description ?: "") }
     var assignedStaff by remember(initialDraft) { mutableStateOf(initialDraft?.assignedStaff ?: "") }
-    var dueDate by remember(initialDraft) { mutableStateOf(initialDraft?.dueDate ?: "13/11/2026") }
+    var dueDate by remember(initialDraft) { mutableStateOf(initialDraft?.dueDate ?: LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))) }
     var dueTime by remember(initialDraft) { mutableStateOf(initialDraft?.dueTime ?: "09:00 AM") }
     var frequency by remember(initialDraft) { mutableStateOf(initialDraft?.frequency ?: "") }
 
@@ -66,6 +69,7 @@ fun AddCleaningTaskScreen(
 
     var showDeleteConfirmation by remember { mutableStateOf(false) }
     var isFormEditable by remember { mutableStateOf(true) }
+    var showLeaveConfirmation by remember { mutableStateOf(false) }
 
     LaunchedEffect(initialDraft, startInEditMode, showTaskSuccess) {
         isFormEditable = when {
@@ -73,6 +77,39 @@ fun AddCleaningTaskScreen(
             showTaskSuccess && initialDraft != null -> false
             else -> true
         }
+    }
+
+    // Original form values
+    val originalCleaningArea = initialDraft?.cleaningArea ?: ""
+    val originalTaskName = initialDraft?.taskName ?: ""
+    val originalDescription = initialDraft?.description ?: ""
+    val originalAssignedStaff = initialDraft?.assignedStaff ?: ""
+    val originalDueDate = initialDraft?.dueDate ?: LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/uuuu"))
+    val originalDueTime = initialDraft?.dueTime ?: "09:00 AM"
+    val originalFrequency = initialDraft?.frequency ?: ""
+
+    // Check whether any form field has been modified
+    val hasUnsavedChanges =
+        cleaningArea != originalCleaningArea ||
+                taskName != originalTaskName ||
+                description != originalDescription ||
+                assignedStaff != originalAssignedStaff ||
+                dueDate != originalDueDate ||
+                dueTime != originalDueTime ||
+                frequency != originalFrequency
+
+    fun handleBack() {
+        if (hasUnsavedChanges) {
+            showLeaveConfirmation = true
+        } else {
+            onBack()
+        }
+    }
+
+    BackHandler(
+        enabled = hasUnsavedChanges && !showLeaveConfirmation
+    ) {
+        showLeaveConfirmation = true
     }
 
     val areas = listOf(
@@ -105,7 +142,7 @@ fun AddCleaningTaskScreen(
         SubScreenTopBar(
             title = "Add cleaning task",
             subtitle = "Manager workspace",
-            onBack = onBack
+            onBack = { handleBack() }
         )
 
         Column(
@@ -188,15 +225,23 @@ fun AddCleaningTaskScreen(
                 }
             )
 
-            FormField(
+            DateField(
                 label = "Due Date",
-                value = dueDate,
-                onValueChange = {
-                    dueDate = it
+                value = runCatching {
+                    LocalDate.parse(
+                        dueDate,
+                        DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                    )
+                }.getOrNull(),
+                onValueChange = { selectedDate ->
+                    dueDate = selectedDate.format(
+                        DateTimeFormatter.ofPattern("dd/MM/uuuu")
+                    )
+
                     dueDateError = false
                     dueDateErrorMessage = ""
                 },
-                placeholder = "DD/MM/YYYY",
+                required = true,
                 error = if (dueDateError) dueDateErrorMessage else null,
                 enabled = isFormEditable
             )
@@ -315,7 +360,9 @@ fun AddCleaningTaskScreen(
                     }
                 },
                 enabled = isFormEditable,
-                modifier = Modifier.fillMaxWidth().height(48.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
             )
         }
     }
@@ -349,6 +396,22 @@ fun AddCleaningTaskScreen(
                 ) {
                     Text("Cancel")
                 }
+            }
+        )
+    }
+
+    if (showLeaveConfirmation) {
+        ConfirmDialog(
+            title = "Leave this page?",
+            text = "Your unsaved changes will be lost. Are you sure you want to leave?",
+            confirmText = "Leave",
+            danger = true,
+            onConfirm = {
+                showLeaveConfirmation = false
+                onBack()
+            },
+            onDismiss = {
+                showLeaveConfirmation = false
             }
         )
     }

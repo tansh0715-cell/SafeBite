@@ -355,7 +355,8 @@ fun DateField(
     value: LocalDate?,
     onValueChange: (LocalDate) -> Unit,
     required: Boolean = false,
-    error: String? = null
+    error: String? = null,
+    enabled: Boolean = true
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
@@ -367,10 +368,11 @@ fun DateField(
             placeholder = { Text("DD/MM/YYYY") },
             trailingIcon = { Icon(Icons.Filled.DateRange, contentDescription = "Pick date") },
             isError = error != null,
+            enabled = enabled,
             supportingText = { Text(error ?: "DD/MM/YYYY") },
             modifier = Modifier.fillMaxWidth()
         )
-        Box(Modifier.matchParentSize().clickable { open = true })
+        Box(Modifier.matchParentSize().clickable(enabled = enabled) { open = true })
     }
     if (open) {
         val state = rememberDatePickerState(

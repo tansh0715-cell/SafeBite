@@ -1,6 +1,7 @@
 package com.example.safebite.ui.screen.foodstorage
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -20,6 +21,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.example.safebite.data.foodstorage.FoodStorageRepository
+import com.example.safebite.ui.components.ConfirmDialog
 import com.example.safebite.ui.components.DateField
 import com.example.safebite.ui.components.FormField
 import com.example.safebite.ui.components.PrimaryButton
@@ -35,6 +37,15 @@ data class FoodStorageFormData(
     val purchaseDate: String,
     val expiryDate: String,
     val foodPhotoUri: String?,
+    val remarks: String
+)
+
+private data class FoodStorageFormSnapshot(
+    val foodName: String,
+    val storageLocation: String,
+    val purchaseDate: LocalDate?,
+    val expiryDate: LocalDate?,
+    val photo: String,
     val remarks: String
 )
 
@@ -58,8 +69,26 @@ fun FoodStorageFormScreen(
     var isLoadingRecord by remember { mutableStateOf(recordId != null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     val repository = remember { FoodStorageRepository() }
+    var initialFormSnapshot by remember(recordId) { mutableStateOf<FoodStorageFormSnapshot?>(null) }
+    var showDiscardConfirmation by remember { mutableStateOf(false) }
+
+    fun currentFormSnapshot(): FoodStorageFormSnapshot {
+        return FoodStorageFormSnapshot(
+            foodName = foodName,
+            storageLocation = storageLocation,
+            purchaseDate = purchaseDate,
+            expiryDate = expiryDate,
+            photo = selectedPhoto?.toString()
+                ?: existingPhotoUrl.orEmpty(),
+            remarks = remarks
+        )
+    }
 
     LaunchedEffect(recordId) {
+        if (recordId == null) {
+            initialFormSnapshot = currentFormSnapshot()
+        }
+
         if (recordId != null) {
             isLoadingRecord = true
             loadError = null
@@ -75,6 +104,7 @@ fun FoodStorageFormScreen(
 
                 remarks = record.remarks.orEmpty()
                 existingPhotoUrl = record.foodPhotoUrl
+                initialFormSnapshot = currentFormSnapshot()
 
             } catch (e: Exception) {
                 loadError = "Unable to load food record: ${e.message}"
@@ -82,6 +112,20 @@ fun FoodStorageFormScreen(
                 isLoadingRecord = false
             }
         }
+    }
+
+    val hasUnsavedChanges = initialFormSnapshot != null && currentFormSnapshot() != initialFormSnapshot
+    fun handleBack() {
+        if (hasUnsavedChanges) {
+            showDiscardConfirmation = true
+        } else {
+            onBack()
+        }
+    }
+    BackHandler(
+        enabled = hasUnsavedChanges && !showDiscardConfirmation
+    ) {
+        showDiscardConfirmation = true
     }
 
     var showPurchasePicker by remember { mutableStateOf(false) }
@@ -112,7 +156,7 @@ fun FoodStorageFormScreen(
         SubScreenTopBar(
             title = if (isEditing) "Edit food record" else "Add food record",
             subtitle = "Staff workspace",
-            onBack = onBack
+            onBack = { handleBack() }
         )
         if (isLoadingRecord) {
             Box(
@@ -384,5 +428,21 @@ fun FoodStorageFormScreen(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
             )
         }
+    }
+
+    if (showDiscardConfirmation) {
+        ConfirmDialog(
+            title = "Discard changes?",
+            text = "You have unsaved changes. Are you sure you want to leave?",
+            confirmText = "Discard",
+            danger = true,
+            onConfirm = {
+                showDiscardConfirmation = false
+                onBack()
+            },
+            onDismiss = {
+                showDiscardConfirmation = false
+            }
+        )
     }
 }

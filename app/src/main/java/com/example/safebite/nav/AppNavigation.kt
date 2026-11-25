@@ -115,7 +115,13 @@ fun AppNavigation(
         }
 
         if (showTaskSuccess && remainingSeconds <= 0) {
+            // Hide the temporary notification
             showTaskSuccess = false
+
+            // Show success message ONLY after 60 s
+            messenger.show("Task created successfully.")
+
+            // Clear temporary task data
             createdTaskDraft = null
             editingCreatedTask = false
 
@@ -180,12 +186,15 @@ fun AppNavigation(
                             onEditCreatedTask = {
                                 editingCreatedTask = true
                                 showTaskSuccess = false
+                                remainingSeconds = 60
                                 navController.navigate(Routes.ADD_CLEANING_TASK)
                             },
 
                             onDeleteCreatedTask = {
                                 showTaskSuccess = false
+                                remainingSeconds = 60
                                 createdTaskDraft = null
+                                editingCreatedTask = false
                             }
                         )
                     } else {
@@ -352,6 +361,7 @@ fun AppNavigation(
                         onEditCreatedTask = {
                             editingCreatedTask = true
                             showTaskSuccess = false
+                            remainingSeconds = 60
                         },
 
                         onBack = {
