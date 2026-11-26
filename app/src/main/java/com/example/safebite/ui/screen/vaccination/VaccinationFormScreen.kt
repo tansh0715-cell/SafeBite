@@ -114,14 +114,12 @@ class VaccinationFormViewModel : ViewModel() {
                     repo.uploadDocument(userId, bytes, ext)
                 } ?: existingDocUrl!!
 
-                // 2. Save the record
-                if (recordId == null) {
-                    repo.submit(userId, certificateNumber.trim(), vaccinationDate!!, expiryDate!!, docUrl)
-                    onMessage("Vaccination record submitted. Waiting for manager approval.")
-                } else {
-                    repo.renew(recordId, certificateNumber.trim(), vaccinationDate!!, expiryDate!!, docUrl)
-                    onMessage("Vaccination record renewed. Waiting for manager approval.")
-                }
+                // 2. Save as a new row. When renewing, the old record is not changed (kept as history).
+                repo.submit(userId, certificateNumber.trim(), vaccinationDate!!, expiryDate!!, docUrl)
+                onMessage(
+                    if (recordId == null) "Vaccination record submitted. Waiting for manager approval."
+                    else "New record submitted. Your old record is kept. Waiting for manager approval."
+                )
                 onDone()
             } catch (e: HttpRequestException) {
                 onMessage("No internet connection. Your input is kept, please try again.")

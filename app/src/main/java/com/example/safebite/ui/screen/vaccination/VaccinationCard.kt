@@ -16,8 +16,8 @@ import com.example.safebite.ui.theme.*
 
 /** One record in a list. showName = true on the manager side. */
 @Composable
-fun VaccinationCard(record: Vaccination, showName: Boolean, onClick: () -> Unit) {
-    val status = record.displayStatus()
+fun VaccinationCard(record: Vaccination, showName: Boolean, isLatest: Boolean = true, onClick: () -> Unit) {
+    val status = record.displayStatus(isLatest)
     SafeCard(onClick = onClick) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(

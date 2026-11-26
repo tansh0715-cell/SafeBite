@@ -84,6 +84,7 @@ fun statusColor(status: CertStatus): Color = when (status) {
     CertStatus.VALID -> SuccessGreen
     CertStatus.EXPIRING -> WarningOrange
     CertStatus.EXPIRED, CertStatus.REJECTED -> ErrorRed
+    CertStatus.REPLACED -> TextSecondary
 }
 
 @Composable

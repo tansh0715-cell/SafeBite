@@ -30,6 +30,11 @@ class VaccinationDetailViewModel : ViewModel() {
     private val repo = VaccinationRepository()
 
     var record by mutableStateOf<Vaccination?>(null)
+    /** All records of the same staff, newest first. */
+    var history by mutableStateOf<List<Vaccination>>(emptyList())
+    /** Only the newest record can be renewed. Older ones are history. */
+    val isLatest: Boolean get() = history.isEmpty() || history.first().id == record?.id
+    val otherRecords: List<Vaccination> get() = history.filter { it.id != record?.id }
     var isLoading by mutableStateOf(true)
     var isWorking by mutableStateOf(false)
     var error by mutableStateOf<String?>(null)
@@ -39,7 +44,9 @@ class VaccinationDetailViewModel : ViewModel() {
             isLoading = true
             error = null
             try {
-                record = repo.getRecord(id)
+                val r = repo.getRecord(id)
+                record = r
+                history = repo.myRecords(r.staffId)
             } catch (e: Exception) {
                 error = "Could not load this record"
             }
@@ -77,6 +84,7 @@ class VaccinationDetailViewModel : ViewModel() {
             try {
                 block(id)
                 record = repo.getRecord(id)
+                record?.let { history = repo.myRecords(it.staffId) }
                 onMessage(success)
             } catch (e: Exception) {
                 onMessage("Something went wrong. Please try again.")
@@ -93,6 +101,7 @@ fun VaccinationDetailScreen(
     currentUserId: String,
     onBack: () -> Unit,
     onRenew: (String) -> Unit,
+    onOpenRecord: (String) -> Unit = {},
     vm: VaccinationDetailViewModel = viewModel()
 ) {
     val messenger = LocalMessenger.current
@@ -113,7 +122,7 @@ fun VaccinationDetailScreen(
             vm.error != null -> ErrorBox(vm.error!!) { vm.load(recordId) }
             vm.record != null -> {
                 val r = vm.record!!
-                val status = r.displayStatus()
+                val status = r.displayStatus(vm.isLatest)
                 Column(
                     Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -137,6 +146,9 @@ fun VaccinationDetailScreen(
 
                     if (status == CertStatus.REJECTED && r.rejectionReason != null) {
                         NoteBox("Rejection reason: ${r.rejectionReason}", ErrorRed)
+                    }
+                    if (!vm.isLatest) {
+                        NoteBox("This is an old record. A newer record has been submitted.", TextSecondary)
                     }
 
                     // Manager actions
@@ -164,13 +176,24 @@ fun VaccinationDetailScreen(
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("Delete record") }
                         Text("Only delete records that are wrong or duplicated.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                    } else if (status != CertStatus.PENDING) {
+                    } else if (vm.isLatest && status != CertStatus.PENDING) {
                         // Staff action
                         PrimaryButton(
                             if (status == CertStatus.REJECTED) "Submit again" else "Renew record",
                             onClick = { onRenew(r.id) }
                         )
-                        Text("After renewing, the record goes back to Pending until the manager checks it.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text("A new record will be added and checked by the manager. This record is kept as history.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+
+                    // Other records of the same staff (old and new)
+                    if (vm.otherRecords.isNotEmpty()) {
+                        Text("Other records", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        val latestId = vm.history.first().id
+                        vm.otherRecords.forEach { other ->
+                            VaccinationCard(other, showName = false, isLatest = other.id == latestId) {
+                                onOpenRecord(other.id)
+                            }
+                        }
                     }
                 }
             }

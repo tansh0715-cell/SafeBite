@@ -13,25 +13,12 @@ import java.time.LocalDate
 
 @Serializable
 private data class VaccinationInsert(
-    @SerialName("staff_id") val staffId: String,
+    @SerialName("profile_id") val staffId: String,
     @SerialName("certificate_number") val certificateNumber: String,
     @SerialName("vaccination_date") val vaccinationDate: String,
     @SerialName("expiry_date") val expiryDate: String,
     @SerialName("document_url") val documentUrl: String,
     @SerialName("approval_status") val approvalStatus: String
-)
-
-@Serializable
-private data class VaccinationRenew(
-    @SerialName("certificate_number") val certificateNumber: String,
-    @SerialName("vaccination_date") val vaccinationDate: String,
-    @SerialName("expiry_date") val expiryDate: String,
-    @SerialName("document_url") val documentUrl: String,
-    @SerialName("approval_status") val approvalStatus: String,
-    @SerialName("rejection_reason") val rejectionReason: String?,
-    @SerialName("reviewed_by") val reviewedBy: String?,
-    @SerialName("reviewed_at") val reviewedAt: String?,
-    @SerialName("uploaded_at") val uploadedAt: String
 )
 
 @Serializable
@@ -45,14 +32,14 @@ private data class VaccinationReview(
 private const val TABLE = "vaccinations"
 private const val BUCKET = "vaccination-docs"
 
-// Two foreign keys point to profiles (staff_id and reviewed_by), so name the one we want.
-private val WITH_STAFF_NAME = Columns.raw("*, profiles!vaccinations_staff_id_fkey(name)")
+// Two foreign keys point to profiles (profile_id and reviewed_by), so name the one we want.
+private val WITH_STAFF_NAME = Columns.raw("*, profiles!vaccinations_profile_id_fkey(name)")
 
 class VaccinationRepository {
 
     suspend fun myRecords(staffId: String): List<Vaccination> =
         supabase.from(TABLE).select(WITH_STAFF_NAME) {
-            filter { eq("staff_id", staffId) }
+            filter { eq("profile_id", staffId) }
             order("uploaded_at", Order.DESCENDING)
         }.decodeList()
 
@@ -74,6 +61,10 @@ class VaccinationRepository {
         return bucket.publicUrl(path)
     }
 
+    /**
+     * Adds a new record. Used for the first record and for renewing:
+     * renewing adds a new row, so the old record stays as history.
+     */
     suspend fun submit(
         staffId: String,
         certificateNumber: String,
@@ -91,29 +82,6 @@ class VaccinationRepository {
                 approvalStatus = "pending"
             )
         )
-    }
-
-    /** Renewing sends the record back to Pending until the manager checks it again. */
-    suspend fun renew(
-        id: String,
-        certificateNumber: String,
-        vaccinationDate: LocalDate,
-        expiryDate: LocalDate,
-        documentUrl: String
-    ) {
-        supabase.from(TABLE).update(
-            VaccinationRenew(
-                certificateNumber = certificateNumber,
-                vaccinationDate = vaccinationDate.toString(),
-                expiryDate = expiryDate.toString(),
-                documentUrl = documentUrl,
-                approvalStatus = "pending",
-                rejectionReason = null,
-                reviewedBy = null,
-                reviewedAt = null,
-                uploadedAt = Instant.now().toString()
-            )
-        ) { filter { eq("id", id) } }
     }
 
     suspend fun approve(id: String, managerId: String) {

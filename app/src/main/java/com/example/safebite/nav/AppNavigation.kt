@@ -408,7 +408,8 @@ fun AppNavigation(
                         isManager = isManager,
                         currentUserId = user.id,
                         onBack = { navController.popBackStack() },
-                        onRenew = { navController.navigate(Routes.vaccinationForm(it)) }
+                        onRenew = { navController.navigate(Routes.vaccinationForm(it)) },
+                        onOpenRecord = { navController.navigate(Routes.vaccinationDetail(it)) }
                     )
                 }
                 composable(

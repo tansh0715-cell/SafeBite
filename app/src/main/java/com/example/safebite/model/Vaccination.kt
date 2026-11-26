@@ -10,7 +10,7 @@ data class StaffName(val name: String)
 @Serializable
 data class Vaccination(
     val id: String,
-    @SerialName("staff_id") val staffId: String,
+    @SerialName("profile_id") val staffId: String,
     @SerialName("certificate_number") val certificateNumber: String,
     @SerialName("vaccination_date") val vaccinationDate: String,
     @SerialName("expiry_date") val expiryDate: String,
@@ -31,11 +31,17 @@ enum class CertStatus(val label: String) {
     VALID("Valid"),
     EXPIRING("Expiring Soon"),
     EXPIRED("Expired"),
-    REJECTED("Rejected")
+    REJECTED("Rejected"),
+    REPLACED("Old record")
 }
 
-fun Vaccination.displayStatus(today: LocalDate = LocalDate.now()): CertStatus =
-    when (approvalStatus) {
+/**
+ * isLatest = false means the staff already submitted a newer record,
+ * so this one is only kept as history.
+ */
+fun Vaccination.displayStatus(isLatest: Boolean = true, today: LocalDate = LocalDate.now()): CertStatus =
+    if (!isLatest && approvalStatus == "approved") CertStatus.REPLACED
+    else when (approvalStatus) {
         "pending" -> CertStatus.PENDING
         "rejected" -> CertStatus.REJECTED
         else -> {

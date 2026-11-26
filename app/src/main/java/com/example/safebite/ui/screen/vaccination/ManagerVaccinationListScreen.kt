@@ -32,12 +32,20 @@ class ManagerVaccinationViewModel : ViewModel() {
     var search by mutableStateOf("")
     var filter by mutableStateOf(ALL)
 
-    val filters = listOf(ALL) + CertStatus.entries.map { it.label }
+    val filters = listOf(ALL) + CertStatus.entries.filter { it != CertStatus.REPLACED }.map { it.label }
 
-    val pendingCount: Int get() = records.count { it.displayStatus() == CertStatus.PENDING }
+    /**
+     * One row per staff: their newest record. Records come newest first,
+     * so the first record of each staff is the latest. Old records are shown
+     * on the record detail page under "Other records".
+     */
+    val latestRecords: List<Vaccination>
+        get() = records.distinctBy { it.staffId }
+
+    val pendingCount: Int get() = latestRecords.count { it.displayStatus() == CertStatus.PENDING }
 
     val filtered: List<Vaccination>
-        get() = records.filter { r ->
+        get() = latestRecords.filter { r ->
             val matchName = search.isBlank() || r.staffName.contains(search, ignoreCase = true)
             val matchStatus = filter == ALL || r.displayStatus().label == filter
             matchName && matchStatus
