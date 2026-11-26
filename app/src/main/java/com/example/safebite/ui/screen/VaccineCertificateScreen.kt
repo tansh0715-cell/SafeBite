@@ -62,7 +62,7 @@ fun VaccineCertificateScreen(
         CertStatus.EXPIRING -> "Your vaccination expires soon. Please renew it." to WarningOrange
         CertStatus.REJECTED -> "Your record was rejected. Check the reason and submit again." to ErrorRed
         CertStatus.PENDING -> "Your record is waiting for the manager to check." to PrimaryBlue
-        CertStatus.VALID -> null
+        CertStatus.VALID, CertStatus.REPLACED -> null
     }
 
     Box(Modifier.fillMaxSize().background(BackgroundLight)) {
