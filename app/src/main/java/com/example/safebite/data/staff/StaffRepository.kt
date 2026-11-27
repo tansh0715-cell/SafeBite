@@ -117,6 +117,15 @@ class StaffRepository {
         )
     }
 
+    suspend fun getActiveStaffList(): List<StaffProfile> =
+        supabase.from("profiles").select {
+            filter {
+                eq("role", "staff")
+                eq("status", "active")
+            }
+            order("name", Order.ASCENDING)
+        }.decodeList()
+
     /**
      * Completed and pending cleaning tasks per staff id.
      * Throws if the cleaning task table does not exist yet.

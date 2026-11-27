@@ -1,6 +1,6 @@
-
 package com.example.safebite.viewmodel
 
+import android.util.Log
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -27,12 +27,22 @@ class CleaningTaskViewModel : ViewModel() {
     var isLoading by mutableStateOf(true)
     var error by mutableStateOf<String?>(null)
 
+    // Create Task states
+    var isCreating by mutableStateOf(false)
+    var createError by mutableStateOf<String?>(null)
+    var createSuccess by mutableStateOf(false)
+
+    // Update Task states
+    var isUpdating by mutableStateOf(false)
+    var updateError by mutableStateOf<String?>(null)
+    var updateSuccess by mutableStateOf(false)
+
     var search by mutableStateOf("")
     var statusFilter by mutableStateOf("All")
     var staffFilter by mutableStateOf("All")
 
     val statusFilters = listOf(
-        "All", "Pending", "In Progress", "Completed", "Overdue"
+        "All", "Pending", "Completed", "Overdue"
     )
 
     val staffFilters: List<String>
@@ -59,7 +69,6 @@ class CleaningTaskViewModel : ViewModel() {
         } else {
             when (task.status) {
                 CleaningTaskStatus.PENDING -> "Pending"
-                CleaningTaskStatus.IN_PROGRESS -> "In Progress"
                 CleaningTaskStatus.COMPLETED -> "Completed"
             }
         }
@@ -67,7 +76,8 @@ class CleaningTaskViewModel : ViewModel() {
 
     // Get staff name
     fun staffName(staffId: String): String {
-        return staffList.find { it.id == staffId }?.name ?: "Unknown staff"
+        return staffList.find { it.id == staffId }?.name
+            ?: "Unknown staff"
     }
 
     // Filter tasks
@@ -108,7 +118,7 @@ class CleaningTaskViewModel : ViewModel() {
 
                 // Only Manager needs staff information
                 if (isManager) {
-                    staffList = staffRepo.getStaffList()
+                    staffList = staffRepo.getActiveStaffList()
                 } else {
                     staffList = emptyList()
                 }
@@ -130,5 +140,131 @@ class CleaningTaskViewModel : ViewModel() {
                 isLoading = false
             }
         }
+    }
+
+    // Create a new cleaning task
+    fun createTask(
+        cleaningArea: String,
+        taskName: String,
+        description: String,
+        assignedTo: String,
+        dueDate: String,
+        dueTime: String,
+        managerId: String
+    ) {
+        if (isCreating) return
+
+        viewModelScope.launch {
+            isCreating = true
+            createError = null
+            createSuccess = false
+
+            try {
+                // Step 1: Insert task into Supabase
+                taskRepo.createTask(
+                    cleaningArea = cleaningArea,
+                    taskName = taskName,
+                    description = description,
+                    assignedTo = assignedTo,
+                    dueDate = dueDate,
+                    dueTime = dueTime,
+                    createdBy = managerId
+                )
+
+                // Insert succeeded
+                createSuccess = true
+
+                // Step 2: Refresh task list separately
+                try {
+                    tasks = taskRepo.allTasks()
+                    error = null
+                } catch (e: Exception) {
+                    Log.e("CleaningTaskViewModel", "Task inserted but refresh failed", e)
+
+                    error = "Task created, but failed to refresh the task list."
+                }
+
+            } catch (e: Exception) {
+                Log.e("CleaningTaskViewModel", "Create task failed", e)
+
+                createError = "Could not create cleaning task: ${e.message}"
+
+            } finally {
+                isCreating = false
+            }
+        }
+    }
+
+    // Update an existing cleaning task
+    fun updateTask(
+        taskId: String,
+        cleaningArea: String,
+        taskName: String,
+        description: String,
+        assignedTo: String,
+        dueDate: String,
+        dueTime: String
+    ) {
+        if (isUpdating) return
+
+        viewModelScope.launch {
+            isUpdating = true
+            updateError = null
+            updateSuccess = false
+
+            try {
+                // Update existing task in Supabase
+                taskRepo.updateTask(
+                    id = taskId,
+                    cleaningArea = cleaningArea,
+                    taskName = taskName,
+                    description = description,
+                    assignedTo = assignedTo,
+                    dueDate = dueDate,
+                    dueTime = dueTime
+                )
+
+                // Update succeeded
+                updateSuccess = true
+
+                // Step 2: Refresh Manager task list
+                try {
+                    tasks = taskRepo.allTasks()
+                    error = null
+                } catch (e: Exception) {
+                    Log.e(
+                        "CleaningTaskViewModel",
+                        "Task updated but refresh failed",
+                        e
+                    )
+
+                    error = "Task updated, but failed to refresh the task list."
+                }
+
+            } catch (e: Exception) {
+                Log.e(
+                    "CleaningTaskViewModel",
+                    "Update task failed",
+                    e
+                )
+
+                updateError = "Could not update cleaning task: ${e.message}"
+
+            } finally {
+                isUpdating = false
+            }
+        }
+    }
+
+    // Reset Update Task result
+    fun resetUpdateState() {
+        updateError = null
+        updateSuccess = false
+    }
+
+    // Reset Create Task result before another submission
+    fun resetCreateState() {
+        createError = null
+        createSuccess = false
     }
 }

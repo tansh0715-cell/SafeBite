@@ -8,6 +8,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -43,7 +44,12 @@ import com.example.safebite.ui.screen.vaccination.VaccinationFormScreen
 import com.example.safebite.ui.theme.BackgroundWhite
 import com.example.safebite.ui.theme.PrimaryBlue
 import com.example.safebite.ui.theme.TextSecondary
+import com.example.safebite.viewmodel.CleaningTaskViewModel
 import kotlinx.coroutines.delay
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 
 // Inner pages (no bottom bar)
 object Routes {
@@ -87,6 +93,7 @@ fun AppNavigation(
 ) {
     val userRole = user.toUserRole()
     val isManager = userRole == UserRole.MANAGER
+    val cleaningTaskViewModel: CleaningTaskViewModel = viewModel()
     val startDestination = when (userRole) {
         UserRole.MANAGER -> "STAFF_MANAGEMENT"
         UserRole.STAFF -> "CLEANING_TASK"
@@ -106,6 +113,11 @@ fun AppNavigation(
     var remainingSeconds by remember { mutableIntStateOf(60) }
     var createdTaskDraft by remember { mutableStateOf<CleaningTaskDraft?>(null) }
     var editingCreatedTask by remember { mutableStateOf(false) }
+
+    // Existing Task Edit states
+    var editingTaskId by remember { mutableStateOf<String?>(null) }
+    var editingTaskDraft by remember { mutableStateOf<CleaningTaskDraft?>(null) }
+
     var hygieneRefreshKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(showTaskSuccess) {
@@ -115,19 +127,113 @@ fun AppNavigation(
         }
 
         if (showTaskSuccess && remainingSeconds <= 0) {
-            // Hide the temporary notification
             showTaskSuccess = false
 
-            // Show success message ONLY after 60 s
-            messenger.show("Task created successfully.")
+            val draft = createdTaskDraft
 
-            // Clear temporary task data
-            createdTaskDraft = null
-            editingCreatedTask = false
+            if (draft != null) {
 
-            // Automatically return to Manager Cleaning Task List
-            if (navController.currentDestination?.route == Routes.ADD_CLEANING_TASK) {
-                navController.popBackStack()
+                if (editingTaskId != null) {
+
+                    // Update existing task
+                    cleaningTaskViewModel.updateTask(
+                        taskId = editingTaskId!!,
+                        cleaningArea = draft.cleaningArea,
+                        taskName = draft.taskName,
+                        description = draft.description,
+                        assignedTo = draft.assignedStaff,
+                        dueDate = draft.dueDate,
+                        dueTime = draft.dueTime
+                    )
+
+                } else {
+
+                    // Create new task
+                    cleaningTaskViewModel.createTask(
+                        cleaningArea = draft.cleaningArea,
+                        taskName = draft.taskName,
+                        description = draft.description,
+                        assignedTo = draft.assignedStaff,
+                        dueDate = draft.dueDate,
+                        dueTime = draft.dueTime,
+                        managerId = user.id
+                    )
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(
+        cleaningTaskViewModel.createSuccess,
+        cleaningTaskViewModel.createError
+    ) {
+        when {
+            cleaningTaskViewModel.createSuccess -> {
+
+                messenger.show("Task created successfully.")
+
+                createdTaskDraft = null
+                editingCreatedTask = false
+
+                // Return to Manager Cleaning Task List
+                if (navController.currentDestination?.route == Routes.ADD_CLEANING_TASK) {
+                    navController.popBackStack()
+                }
+
+                cleaningTaskViewModel.resetCreateState()
+            }
+
+            cleaningTaskViewModel.createError != null -> {
+
+                messenger.show(
+                    cleaningTaskViewModel.createError!!
+                )
+
+                // Keep the draft so the manager can edit and retry
+                editingCreatedTask = true
+
+                if (navController.currentDestination?.route == "CLEANING_TASK") {
+                    navController.navigate(Routes.ADD_CLEANING_TASK)
+                }
+
+                cleaningTaskViewModel.resetCreateState()
+            }
+        }
+    }
+
+    LaunchedEffect(
+        cleaningTaskViewModel.updateSuccess,
+        cleaningTaskViewModel.updateError
+    ) {
+        when {
+            cleaningTaskViewModel.updateSuccess -> {
+
+                messenger.show("Task updated successfully.")
+
+                // Clear Update Draft
+                createdTaskDraft = null
+                editingTaskDraft = null
+                editingTaskId = null
+
+                // Return to Task Detail
+                if (
+                    navController.currentDestination?.route ==
+                    Routes.ADD_CLEANING_TASK
+                ) {
+                    navController.popBackStack()
+                }
+
+                cleaningTaskViewModel.resetUpdateState()
+            }
+
+            cleaningTaskViewModel.updateError != null -> {
+
+                messenger.show(
+                    cleaningTaskViewModel.updateError!!
+                )
+
+                // Keep the draft and Task ID for retry
+                cleaningTaskViewModel.resetUpdateState()
             }
         }
     }
@@ -171,6 +277,7 @@ fun AppNavigation(
                     if (isManager) {
                         ManagerCleaningTaskListScreen(
                             userId = user.id,
+                            viewModel = cleaningTaskViewModel,
 
                             onAddTask = {
                                 editingCreatedTask = false
@@ -347,15 +454,16 @@ fun AppNavigation(
 
                 composable(Routes.ADD_CLEANING_TASK) {
                     AddCleaningTaskScreen(
-                        initialDraft = if (editingCreatedTask || showTaskSuccess) {
-                            createdTaskDraft
-                        } else {
-                            null
+                        viewModel = cleaningTaskViewModel,
+                        initialDraft = when {
+                            editingTaskId != null -> editingTaskDraft
+                            editingCreatedTask || showTaskSuccess -> createdTaskDraft
+                            else -> null
                         },
 
+                        startInEditMode = editingTaskId != null || editingCreatedTask,
                         showTaskSuccess = showTaskSuccess,
                         remainingSeconds = remainingSeconds,
-                        startInEditMode = editingCreatedTask,
 
                         // Hide notification when user clicks Edit
                         onEditCreatedTask = {
@@ -370,9 +478,21 @@ fun AppNavigation(
                         },
 
                         onSave = { draft ->
+
+                            // Save draft for countdown
                             createdTaskDraft = draft
+
+                            if (editingTaskId != null) {
+                                editingTaskDraft = draft
+                                cleaningTaskViewModel.resetUpdateState()
+                            } else {
+                                cleaningTaskViewModel.resetCreateState()
+                            }
+
+                            // Start 60-second countdown
                             remainingSeconds = 60
                             showTaskSuccess = true
+
                             editingCreatedTask = false
                         },
 
@@ -392,10 +512,35 @@ fun AppNavigation(
                     Routes.CLEANING_TASK_DETAIL,
                     arguments = listOf(navArgument("taskId") { type = NavType.StringType })
                 ) { entry ->
-                   CleaningTaskDetailRoute(
+                    CleaningTaskDetailRoute(
                         taskId = entry.arguments?.getString("taskId") ?: "",
                         isManager = isManager,
-                        onBack = { navController.popBackStack() }
+                        onBack = { navController.popBackStack() },
+
+                        onReschedule = { task ->
+
+                            editingTaskId = task.id
+
+                            editingTaskDraft = CleaningTaskDraft(
+                                cleaningArea = task.cleaningArea,
+                                taskName = task.taskName,
+                                description = task.description.orEmpty(),
+                                assignedStaff = task.assignedTo,
+
+                                dueDate = LocalDate.parse(task.dueDate)
+                                    .format(DateTimeFormatter.ofPattern("dd/MM/uuuu")),
+
+                                dueTime = LocalTime.parse(task.dueTime.take(8))
+                                    .format(
+                                        DateTimeFormatter.ofPattern(
+                                            "hh:mm a",
+                                            Locale.ENGLISH
+                                        )
+                                    )
+                            )
+
+                            navController.navigate(Routes.ADD_CLEANING_TASK)
+                        }
                     )
                 }
                 

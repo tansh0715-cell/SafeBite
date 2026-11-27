@@ -29,7 +29,6 @@ fun CleaningTaskManagerCard(
 ) {
     val statusColor = when (displayStatus) {
         "Completed" -> SuccessGreen
-        "In Progress" -> PrimaryBlue
         "Overdue" -> ErrorRed
         else -> WarningOrange
     }

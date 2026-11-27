@@ -5,7 +5,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -15,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.safebite.model.CleaningFrequency
 import com.example.safebite.model.CleaningTask
 import com.example.safebite.ui.components.InfoRow
 import com.example.safebite.ui.components.SafeCard
@@ -53,14 +51,6 @@ fun CleaningTaskInfoCard(
 
     // Format due time
     val displayTime = task.dueTime.take(5)
-
-    // Format frequency
-    val frequencyText = when (task.frequency) {
-        CleaningFrequency.ONE_TIME -> "One-time"
-        CleaningFrequency.DAILY -> "Daily"
-        CleaningFrequency.WEEKLY -> "Weekly"
-        CleaningFrequency.MONTHLY -> "Monthly"
-    }
 
     SafeCard {
 
@@ -135,22 +125,6 @@ fun CleaningTaskInfoCard(
             },
             label = "Due Date & Time",
             value = "$displayDate · $displayTime"
-        )
-
-        Spacer(Modifier.height(12.dp))
-
-        // Frequency
-        InfoRow(
-            icon = {
-                Icon(
-                    Icons.Default.Refresh,
-                    contentDescription = null,
-                    tint = TextSecondary,
-                    modifier = Modifier.size(18.dp)
-                )
-            },
-            label = "Frequency",
-            value = frequencyText
         )
 
         Spacer(Modifier.height(12.dp))

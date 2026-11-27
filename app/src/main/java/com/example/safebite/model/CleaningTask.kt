@@ -9,26 +9,17 @@ data class CleaningTask(
     @SerialName("cleaning_area") val cleaningArea: String,
     @SerialName("task_name") val taskName: String,
     @SerialName("assigned_to") val assignedTo: String,
+    @SerialName("completed_at") val completedAt: String? = null,
     val description: String?= null,
     @SerialName("created_at") val createdAt: String,
     @SerialName("due_date") val dueDate: String,
     @SerialName("due_time") val dueTime: String,
-    val frequency: CleaningFrequency,
     val status: CleaningTaskStatus,
     @SerialName("completion_photo_url") val completionPhotoUrl: String? = null
 )
 
 @Serializable
-enum class CleaningFrequency {
-    @SerialName("One-time") ONE_TIME,
-    @SerialName("Daily") DAILY,
-    @SerialName("Weekly") WEEKLY,
-    @SerialName("Monthly") MONTHLY
-}
-
-@Serializable
 enum class CleaningTaskStatus {
     PENDING,
-    IN_PROGRESS,
     COMPLETED
 }

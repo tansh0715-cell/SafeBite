@@ -15,13 +15,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.safebite.model.CleaningTask
 import com.example.safebite.ui.theme.*
+import coil3.compose.AsyncImage
+
 
 @Composable
 fun ManagerCompletionEvidenceCard(
     task: CleaningTask,
     hasPhotoPreview: Boolean = task.completionPhotoUrl != null,
     completedByName: String = "Staff name",
-    completedAtText: String = "Not available"
+    completedAtText: String = "Not available",
+    photoUrl: String? = null
 ) {
     Card(
         modifier = Modifier
@@ -129,32 +132,29 @@ fun ManagerCompletionEvidenceCard(
 
             } else {
 
-                // Photo uploaded state - placeholder for now
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(180.dp)
-                        .background(
-                            color = BackgroundLight,
-                            shape = RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                if (!photoUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = photoUrl,
+                        contentDescription = "Cleaning completion evidence",
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(180.dp)
+                            .background(
+                                color = BackgroundLight,
+                                shape = RoundedCornerShape(12.dp)
+                            ),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(40.dp)
-                        )
-
                         Text(
-                            text = "Completion Photo Placeholder",
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
+                            text = "Completion photo unavailable",
+                            color = TextSecondary
                         )
                     }
                 }
