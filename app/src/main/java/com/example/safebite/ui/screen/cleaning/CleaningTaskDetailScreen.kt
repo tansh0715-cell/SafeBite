@@ -1,5 +1,12 @@
 package com.example.safebite.ui.screen.cleaning
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -28,6 +35,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.dp
@@ -52,10 +60,59 @@ fun CleaningTaskDetailRoute(
     isManager: Boolean,
     onBack: () -> Unit,
     onReschedule: (CleaningTask) -> Unit,
+    onDeleted: () -> Unit,
     viewModel: CleaningTaskDetailViewModel = viewModel()
 ) {
+    val context = LocalContext.current
+    val coroutineScope = rememberCoroutineScope()
+    var selectedPhotoUri by remember { mutableStateOf<Uri?>(null) }
+
+    // Open phone Gallery
+    val photoPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            selectedPhotoUri = uri
+            coroutineScope.launch {
+                try {
+                    // Read selected photo in background
+                    val result = withContext(Dispatchers.IO) {
+                        val mimeType = context.contentResolver.getType(uri)
+
+                        val extension = when (mimeType) {
+                            "image/png" -> "png"
+                            "image/webp" -> "webp"
+                            else -> "jpg"
+                        }
+
+                        val bytes = context.contentResolver
+                            .openInputStream(uri)
+                            ?.use { it.readBytes() }
+                            ?: throw Exception("Unable to read selected photo")
+
+                        Pair(bytes, extension)
+                    }
+
+                } catch (e: Exception) {
+                    e.printStackTrace()
+                }
+            }
+        }
+    }
+
     LaunchedEffect(taskId) {
         viewModel.load(taskId)
+    }
+
+    LaunchedEffect(viewModel.deleteSuccess) {
+        if (viewModel.deleteSuccess) {
+            onDeleted()
+        }
+    }
+    LaunchedEffect(viewModel.uploadPhotoSuccess) {
+        if (viewModel.uploadPhotoSuccess) {
+            onBack()
+        }
     }
 
     if (viewModel.isLoading) {
@@ -68,11 +125,58 @@ fun CleaningTaskDetailRoute(
         CleaningTaskDetailScreen(
             task = viewModel.task!!,
             staffName = viewModel.staffName,
-            photoUrl = viewModel.photoSignedUrl,
+            photoUrl = selectedPhotoUri?.toString() ?: viewModel.photoSignedUrl,
             isManager = isManager,
+            isDeleting = viewModel.isDeleting,
+            deleteError = viewModel.deleteError,
             onBack = onBack,
             onEdit = {
                 onReschedule(viewModel.task!!)
+            },
+            onDelete = {
+                viewModel.deleteTask(taskId)
+            },
+            onUploadPhoto = {
+                photoPickerLauncher.launch("image/*")
+            },
+            isUploadingPhoto = viewModel.isUploadingPhoto,
+            uploadPhotoError = viewModel.uploadPhotoError,
+            onComplete = {
+                val uri = selectedPhotoUri
+
+                if (uri != null) {
+                    coroutineScope.launch {
+                        try {
+                            val result = withContext(Dispatchers.IO) {
+                                val mimeType = context.contentResolver.getType(uri)
+
+                                val extension = when (mimeType) {
+                                    "image/png" -> "png"
+                                    "image/webp" -> "webp"
+                                    "image/jpeg" -> "jpg"
+                                    else -> "jpg"
+                                }
+
+                                val bytes = context.contentResolver
+                                    .openInputStream(uri)
+                                    ?.use { it.readBytes() }
+                                    ?: throw Exception("Unable to read selected photo")
+
+                                Pair(bytes, extension)
+                            }
+
+                            viewModel.completeTaskWithPhoto(
+                                taskId = taskId,
+                                photoBytes = result.first,
+                                fileExtension = result.second
+                            )
+
+                        } catch (e: Exception) {
+                            viewModel.uploadPhotoError =
+                                "Could not read selected photo: ${e.message}"
+                        }
+                    }
+                }
             }
         )
     }
@@ -84,12 +188,15 @@ fun CleaningTaskDetailScreen(
     staffName: String,
     photoUrl: String?,
     isManager: Boolean,
+    isDeleting: Boolean = false,
+    deleteError: String? = null,
     onBack: () -> Unit,
     onEdit: () -> Unit = {},
     onDelete: () -> Unit = {},
     onUploadPhoto: () -> Unit = {},
     onComplete: () -> Unit = {},
-    onReschedule: (String, String) -> Unit = { _, _ -> }
+    isUploadingPhoto: Boolean = false,
+    uploadPhotoError: String? = null
 ) {
     var showPhotoError by remember(task.id) { mutableStateOf(false) }
     var showCancelConfirmation by remember(task.id) { mutableStateOf(false) }
@@ -183,51 +290,74 @@ fun CleaningTaskDetailScreen(
             } else {
                 StaffCompletionEvidenceCard(
                     task = task,
+                    photoUrl = photoUrl,
                     onUploadPhoto = {
                         showPhotoError = false
                         onUploadPhoto()
-                    }
-                )
-
-                Button(
-                    onClick = {
-                        if (task.completionPhotoUrl.isNullOrBlank()) {
-                            showPhotoError = true
-                        } else {
-                            showPhotoError = false
-                            onComplete()
-                        }
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Text("Mark as Completed")
-                }
+                    isCompleted = task.status == CleaningTaskStatus.COMPLETED
+                )
+                if (task.status != CleaningTaskStatus.COMPLETED) {
 
-                if (showPhotoError && task.completionPhotoUrl.isNullOrBlank()) {
-                    Row(
+                    Button(
+                        onClick = {
+                            if (photoUrl.isNullOrBlank()) {
+                                showPhotoError = true
+                            } else {
+                                showPhotoError = false
+                                onComplete()
+                            }
+                        },
+                        enabled = !isUploadingPhoto,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(
+                            .padding(horizontal = 16.dp)
+                    ) {
+                        Text(
+                            if (isUploadingPhoto) {
+                                "Uploading..."
+                            } else {
+                                "Mark as Completed"
+                            }
+                        )
+                    }
+
+                    if (showPhotoError && photoUrl.isNullOrBlank()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    horizontal = 16.dp,
+                                    vertical = 8.dp
+                                ),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Info,
+                                contentDescription = null,
+                                tint = ErrorRed,
+                                modifier = Modifier.size(18.dp)
+                            )
+
+                            Spacer(modifier = Modifier.width(6.dp))
+
+                            Text(
+                                text = "Please upload a completion photo before marking this task as completed.",
+                                color = ErrorRed,
+                                style = MaterialTheme.typography.bodySmall
+                            )
+                        }
+                    }
+
+                    if (uploadPhotoError != null) {
+                        Text(
+                            text = uploadPhotoError,
+                            color = ErrorRed,
+                            style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.padding(
                                 horizontal = 16.dp,
                                 vertical = 8.dp
-                            ),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = ErrorRed,
-                            modifier = Modifier.size(18.dp)
-                        )
-
-                        Spacer(modifier = Modifier.width(6.dp))
-
-                        Text(
-                            text = "Please upload a completion photo before marking this task as completed.",
-                            color = ErrorRed,
-                            style = MaterialTheme.typography.bodySmall
+                            )
                         )
                     }
                 }
@@ -235,32 +365,47 @@ fun CleaningTaskDetailScreen(
             if (showCancelConfirmation) {
                 AlertDialog(
                     onDismissRequest = {
-                        showCancelConfirmation = false
+                        if (!isDeleting) {
+                            showCancelConfirmation = false
+                        }
                     },
                     title = {
                         Text("Cancel Cleaning Task?")
                     },
                     text = {
-                        Text(
-                            "Are you sure you want to cancel this cleaning task? " +
-                                    "This action cannot be undone."
-                        )
+                        Column {
+                            Text(
+                                "Are you sure you want to delete this cleaning task? " +
+                                        "This action cannot be undone."
+                            )
+
+                            if (deleteError != null) {
+                                Spacer(modifier = Modifier.padding(top = 8.dp))
+
+                                Text(
+                                    text = deleteError,
+                                    color = ErrorRed,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
                     },
                     confirmButton = {
                         TextButton(
+                            enabled = !isDeleting,
                             onClick = {
-                                showCancelConfirmation = false
                                 onDelete()
                             }
                         ) {
                             Text(
-                                "Confirm",
+                                text = if (isDeleting) "Deleting..." else "Confirm",
                                 color = ErrorRed
                             )
                         }
                     },
                     dismissButton = {
                         TextButton(
+                            enabled = !isDeleting,
                             onClick = {
                                 showCancelConfirmation = false
                             }

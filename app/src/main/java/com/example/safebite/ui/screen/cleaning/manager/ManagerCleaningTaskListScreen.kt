@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
@@ -21,6 +22,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.safebite.ui.components.*
 import com.example.safebite.ui.theme.*
 import com.example.safebite.viewmodel.CleaningTaskViewModel
+import kotlinx.coroutines.delay
 
 @Composable
 fun ManagerCleaningTaskListScreen(
@@ -33,8 +35,15 @@ fun ManagerCleaningTaskListScreen(
     onDeleteCreatedTask: () -> Unit,
     viewModel: CleaningTaskViewModel = viewModel()
 ) {
-    var showDeleteConfirmation by remember {
-        mutableStateOf(false)
+    var showDeleteConfirmation by remember { mutableStateOf(false) }
+    val listState = rememberLazyListState()
+
+    LaunchedEffect(viewModel.newlyCreatedTaskId) {
+        if (viewModel.newlyCreatedTaskId != null) {
+            delay(2500)
+
+            viewModel.newlyCreatedTaskId = null
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -44,6 +53,32 @@ fun ManagerCleaningTaskListScreen(
         )
     }
 
+    LaunchedEffect(viewModel.newlyCreatedTaskId) {
+        val newTaskId = viewModel.newlyCreatedTaskId
+            ?: return@LaunchedEffect
+
+        // Wait for the task list to refresh
+        delay(300)
+
+        val taskIndex = viewModel.filteredTasks.indexOfFirst {
+            it.id == newTaskId
+        }
+
+        if (taskIndex >= 0) {
+            // 3 header items:
+            // Description, Search Bar, Status Filter
+            val headerCount = if (showTaskSuccess && remainingSeconds > 0) {
+                4
+            } else {
+                3
+            }
+
+            listState.animateScrollToItem(
+                index = taskIndex + headerCount
+            )
+        }
+    }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -51,14 +86,15 @@ fun ManagerCleaningTaskListScreen(
     ) {
         // Page Content
         LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = 16.dp,
-                    end = 16.dp,
-                    top = 12.dp,
-                    bottom = 100.dp
-                ),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                top = 12.dp,
+                bottom = 100.dp
+            ),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
 
                 // Description
@@ -146,6 +182,7 @@ fun ManagerCleaningTaskListScreen(
                                 task = task,
                                 staffName = viewModel.staffName(task.assignedTo),
                                 displayStatus = viewModel.displayStatus(task),
+                                isHighlighted = task.id == viewModel.newlyCreatedTaskId,
                                 onClick = {
                                     onOpenTask(task.id)
                                 }

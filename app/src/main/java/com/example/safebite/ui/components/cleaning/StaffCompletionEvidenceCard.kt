@@ -1,4 +1,3 @@
-
 package com.example.safebite.ui.components.cleaning
 
 import androidx.compose.foundation.background
@@ -11,17 +10,24 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.example.safebite.model.CleaningTask
 import com.example.safebite.ui.theme.*
 
 @Composable
 fun StaffCompletionEvidenceCard(
     task: CleaningTask,
-    hasPhotoPreview: Boolean = task.completionPhotoUrl != null,
-    onUploadPhoto: () -> Unit
+    photoUrl: String?,
+    onUploadPhoto: () -> Unit,
+    isCompleted: Boolean = false
 ) {
+    val hasUploadedPhoto = !task.completionPhotoUrl.isNullOrBlank()
+    val hasPhotoPreview = !photoUrl.isNullOrBlank()
+
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -51,11 +57,11 @@ fun StaffCompletionEvidenceCard(
                 )
 
                 Text(
-                    text = if (hasPhotoPreview)
+                    text = if (hasUploadedPhoto)
                         "PHOTO UPLOADED"
                     else
                         "PHOTO REQUIRED",
-                    color = if (hasPhotoPreview)
+                    color = if (hasUploadedPhoto)
                         SuccessGreen
                     else
                         WarningOrange,
@@ -67,40 +73,16 @@ fun StaffCompletionEvidenceCard(
             HorizontalDivider()
 
             if (hasPhotoPreview) {
-
-                // Uploaded photo placeholder
-                Box(
+                AsyncImage(
+                    model = photoUrl,
+                    contentDescription = "Cleaning completion photo",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
-                        .background(
-                            BackgroundLight,
-                            RoundedCornerShape(12.dp)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Info,
-                            contentDescription = null,
-                            tint = TextSecondary,
-                            modifier = Modifier.size(40.dp)
-                        )
-
-                        Text(
-                            text = "Uploaded Photo Placeholder",
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-
+                        .height(200.dp)
+                        .clip(RoundedCornerShape(12.dp)),
+                    contentScale = ContentScale.Crop
+                )
             } else {
-
-                // No photo uploaded
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -116,19 +98,25 @@ fun StaffCompletionEvidenceCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Add,
+                            imageVector = Icons.Default.Info,
                             contentDescription = null,
                             tint = TextSecondary,
                             modifier = Modifier.size(40.dp)
                         )
 
                         Text(
-                            text = "No photo uploaded",
+                            text = if (hasUploadedPhoto)
+                                "Photo uploaded, preview unavailable"
+                            else
+                                "No photo uploaded",
                             fontWeight = FontWeight.SemiBold
                         )
 
                         Text(
-                            text = "Upload a photo as proof of completed cleaning.",
+                            text = if (hasUploadedPhoto)
+                                "Please wait or reopen the task to load the photo."
+                            else
+                                "Upload a photo as proof of completed cleaning.",
                             color = TextSecondary,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -136,18 +124,23 @@ fun StaffCompletionEvidenceCard(
                 }
             }
 
-            OutlinedButton(
-                onClick = onUploadPhoto,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = null
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    if (hasPhotoPreview) "Change Photo" else "Upload Photo"
-                )
+            if (!isCompleted) {
+                OutlinedButton(
+                    onClick = onUploadPhoto,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null
+                    )
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Text(
+                        if (hasUploadedPhoto) "Change Photo"
+                        else "Upload Photo"
+                    )
+                }
             }
         }
     }

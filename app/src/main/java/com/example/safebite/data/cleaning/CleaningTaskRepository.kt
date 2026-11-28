@@ -5,12 +5,14 @@ import com.example.safebite.data.supabase.supabase
 import com.example.safebite.model.CleaningTask
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 
 private val DATE_FORMATTER = DateTimeFormatter.ofPattern("dd/MM/uuuu")
 private val TIME_FORMATTER = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
@@ -36,6 +38,20 @@ private data class CleaningTaskUpdate(
     @SerialName("due_time")
     val dueTime: String,
     @SerialName("updated_at") val updatedAt: String
+)
+
+@Serializable
+private data class CleaningTaskCompleteUpdate(
+    @SerialName("completion_photo_url")
+    val completionPhotoUrl: String,
+
+    val status: String,
+
+    @SerialName("completed_at")
+    val completedAt: String,
+
+    @SerialName("updated_at")
+    val updatedAt: String
 )
 
 class CleaningTaskRepository {
@@ -71,8 +87,12 @@ class CleaningTaskRepository {
         assignedTo: String,
         dueDate: String,
         dueTime: String,
-        createdBy: String? = null
-    ) {
+        createdBy: String
+    ): String {
+        require(createdBy.isNotBlank()) {
+            "Creator ID is required"
+        }
+
         require(cleaningArea.isNotBlank()) {
             "Cleaning area is required"
         }
@@ -101,7 +121,7 @@ class CleaningTaskRepository {
             TIME_FORMATTER
         ).format(DateTimeFormatter.ofPattern("HH:mm:ss"))
 
-        supabase.from("cleaning_tasks").insert(
+        val createdTask = supabase.from("cleaning_tasks").insert(
             CleaningTaskInsert(
                 cleaningArea = cleaningArea.trim(),
                 taskName = taskName.trim(),
@@ -112,7 +132,11 @@ class CleaningTaskRepository {
                 status = "PENDING",
                 createdBy = createdBy
             )
-        )
+        ) {
+            select()
+        }.decodeSingle<CleaningTask>()
+
+        return createdTask.id
     }
 
     // Update an existing cleaning task
@@ -166,5 +190,71 @@ class CleaningTaskRepository {
                 eq("id", id)
             }
         }
+    }
+
+    // Delete an existing cleaning task
+    suspend fun deleteTask(id: String) {
+        require(id.isNotBlank()) {
+            "Cleaning task ID is required"
+        }
+
+        supabase.from("cleaning_tasks").delete {
+            filter {
+                eq("id", id)
+            }
+        }
+    }
+
+    // Upload completion photo and mark task as completed
+    suspend fun completeTaskWithPhoto(
+        taskId: String,
+        photoBytes: ByteArray,
+        fileExtension: String = "jpg"
+    ): String {
+
+        require(taskId.isNotBlank()) {
+            "Cleaning task ID is required"
+        }
+
+        require(photoBytes.isNotEmpty()) {
+            "Photo file is empty"
+        }
+
+        val extension = fileExtension
+            .trim()
+            .lowercase()
+            .removePrefix(".")
+
+        require(extension in listOf("jpg", "jpeg", "png", "webp")) {
+            "Unsupported photo format"
+        }
+
+        // Generate unique storage path
+        val photoPath = "$taskId/${UUID.randomUUID()}.$extension"
+
+        // Upload photo to Supabase Storage
+        supabase.storage
+            .from("cleaning-evidence")
+            .upload(photoPath, photoBytes) {
+                upsert = false
+            }
+
+        // Update task only after photo upload succeeds
+        val now = java.time.Instant.now().toString()
+
+        supabase.from("cleaning_tasks").update(
+            CleaningTaskCompleteUpdate(
+                completionPhotoUrl = photoPath,
+                status = "COMPLETED",
+                completedAt = now,
+                updatedAt = now
+            )
+        ) {
+            filter {
+                eq("id", taskId)
+            }
+        }
+
+        return photoPath
     }
 }

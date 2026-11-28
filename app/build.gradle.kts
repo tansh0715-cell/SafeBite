@@ -67,6 +67,9 @@ dependencies {
     implementation("io.ktor:ktor-client-android:3.0.3")
     implementation("androidx.core:core-splashscreen:1.0.1")
 
+    // Background notification scheduling
+    implementation("androidx.work:work-runtime-ktx:2.10.5")
+
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.compose.material3)
@@ -80,6 +83,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.navigation.runtime.ktx)
     implementation(libs.androidx.ui)
+    implementation(libs.androidx.ui.text)
     testImplementation(libs.junit)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)

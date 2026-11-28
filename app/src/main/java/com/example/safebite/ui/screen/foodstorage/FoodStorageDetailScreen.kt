@@ -9,10 +9,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import com.example.safebite.data.foodstorage.FoodStorageRepository
 import com.example.safebite.model.FoodStorageRecord
+import com.example.safebite.notification.NotificationHelper
 import com.example.safebite.ui.components.SubScreenTopBar
 import com.example.safebite.ui.theme.*
 import kotlinx.coroutines.launch
@@ -30,8 +32,10 @@ fun FoodStorageDetailScreen(
 ) {
     val repository = remember { FoodStorageRepository() }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
 
     var record by remember { mutableStateOf<FoodStorageRecord?>(null) }
+    var photoSignedUrl by remember { mutableStateOf<String?>(null) }
     var recordedByName by remember { mutableStateOf("Loading...") }
     var isLoading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -44,9 +48,29 @@ fun FoodStorageDetailScreen(
             error = null
 
             try {
-                record = repository.getRecord(recordId)
+                val loadedRecord = repository.getRecord(recordId)
+                record = loadedRecord
+
+                // Generate Signed URL for private Storage photo
+                photoSignedUrl = if (!loadedRecord.foodPhotoUrl.isNullOrBlank()) {
+                    try {
+                        repository.getFoodPhotoSignedUrl(
+                            loadedRecord.foodPhotoUrl
+                        )
+                    } catch (e: Exception) {
+                        android.util.Log.e(
+                            "FoodStoragePhoto",
+                            "Failed to generate signed URL",
+                            e
+                        )
+                        null
+                    }
+                } else {
+                    null
+                }
+
                 recordedByName = try {
-                    repository.getStaffName(record!!.recordedBy)
+                    repository.getStaffName(loadedRecord.recordedBy)
                 } catch (e: Exception) {
                     "Unknown staff"
                 }
@@ -178,9 +202,9 @@ fun FoodStorageDetailScreen(
 
                     Spacer(Modifier.height(10.dp))
 
-                    if (!food.foodPhotoUrl.isNullOrBlank()) {
+                    if (!photoSignedUrl.isNullOrBlank()) {
                         AsyncImage(
-                            model = food.foodPhotoUrl,
+                            model = photoSignedUrl,
                             contentDescription = "Food photo",
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -199,7 +223,11 @@ fun FoodStorageDetailScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "No photo attached",
+                                text = if (food.foodPhotoUrl.isNullOrBlank()) {
+                                    "No photo attached"
+                                } else {
+                                    "Unable to load photo"
+                                },
                                 color = TextSecondary
                             )
                         }
@@ -273,9 +301,14 @@ fun FoodStorageDetailScreen(
 
                             try {
                                 repository.deleteRecord(recordId)
+                                // Cancel existing Food Storage notifications
+                                NotificationHelper.cancelFoodStorageNotifications(
+                                    context = context,
+                                    foodRecordId = recordId
+                                )
                                 showDeleteDialog = false
                                 onBack()
-                            } catch (e: Exception) {
+                            }catch (e: Exception) {
                                 error = "Could not delete food record: ${e.message}"
                                 showDeleteDialog = false
                             } finally {

@@ -37,6 +37,7 @@ data class FoodStorageFormData(
     val purchaseDate: String,
     val expiryDate: String,
     val foodPhotoUri: String?,
+    val removePhoto: Boolean,
     val remarks: String
 )
 
@@ -46,6 +47,7 @@ private data class FoodStorageFormSnapshot(
     val purchaseDate: LocalDate?,
     val expiryDate: LocalDate?,
     val photo: String,
+    val removePhoto: Boolean,
     val remarks: String
 )
 
@@ -64,6 +66,8 @@ fun FoodStorageFormScreen(
     var expiryDate by remember { mutableStateOf<LocalDate?>(null) }
     var remarks by remember { mutableStateOf("") }
     var selectedPhoto by remember { mutableStateOf<Uri?>(null) }
+    var removeExistingPhoto by remember { mutableStateOf(false) }
+    var existingPhotoSignedUrl by remember { mutableStateOf<String?>(null) }
 
     var existingPhotoUrl by remember { mutableStateOf<String?>(null) }
     var isLoadingRecord by remember { mutableStateOf(recordId != null) }
@@ -80,7 +84,8 @@ fun FoodStorageFormScreen(
             expiryDate = expiryDate,
             photo = selectedPhoto?.toString()
                 ?: existingPhotoUrl.orEmpty(),
-            remarks = remarks
+            remarks = remarks,
+            removePhoto = removeExistingPhoto,
         )
     }
 
@@ -113,6 +118,18 @@ fun FoodStorageFormScreen(
             }
         }
     }
+    LaunchedEffect(existingPhotoUrl) {
+        existingPhotoSignedUrl = null
+
+        if (!existingPhotoUrl.isNullOrBlank()) {
+            try {
+                existingPhotoSignedUrl =
+                    repository.getFoodPhotoSignedUrl(existingPhotoUrl!!)
+            } catch (e: Exception) {
+                println("Failed to load food photo: ${e.message}")
+            }
+        }
+    }
 
     val hasUnsavedChanges = initialFormSnapshot != null && currentFormSnapshot() != initialFormSnapshot
     fun handleBack() {
@@ -138,7 +155,10 @@ fun FoodStorageFormScreen(
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri ->
-        selectedPhoto = uri
+        if (uri != null) {
+            selectedPhoto = uri
+            removeExistingPhoto = false
+        }
     }
 
     val displayDateFormatter = DateTimeFormatter.ofPattern(
@@ -274,7 +294,7 @@ fun FoodStorageFormScreen(
                         color = TextPrimary
                     )
 
-                    if (selectedPhoto == null && existingPhotoUrl.isNullOrBlank()) {
+                    if (selectedPhoto == null && (existingPhotoUrl.isNullOrBlank() || removeExistingPhoto)){
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -332,7 +352,7 @@ fun FoodStorageFormScreen(
                     } else {
                         Box {
                             AsyncImage(
-                                model = selectedPhoto ?: existingPhotoUrl,
+                                model = selectedPhoto ?: existingPhotoSignedUrl,
                                 contentDescription = "Selected food photo",
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -364,6 +384,10 @@ fun FoodStorageFormScreen(
                                 TextButton(
                                     onClick = {
                                         selectedPhoto = null
+
+                                        if (!existingPhotoUrl.isNullOrBlank()) {
+                                            removeExistingPhoto = true
+                                        }
                                     }
                                 ) {
                                     Icon(
@@ -420,6 +444,7 @@ fun FoodStorageFormScreen(
                                 purchaseDate = purchaseDate!!.format(databaseDateFormatter),
                                 expiryDate = expiryDate!!.format(databaseDateFormatter),
                                 foodPhotoUri = selectedPhoto?.toString(),
+                                removePhoto = removeExistingPhoto,
                                 remarks = remarks.trim()
                             )
                         )

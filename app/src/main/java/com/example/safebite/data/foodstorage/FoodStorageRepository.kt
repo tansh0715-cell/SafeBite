@@ -5,12 +5,16 @@ import com.example.safebite.model.FoodStorageRecord
 import com.example.safebite.model.UserProfile
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
+import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.Instant
+import java.util.UUID
+import kotlin.time.Duration.Companion.minutes
 
 @Serializable
 private data class FoodStorageInsert(
+    val id: String,
     @SerialName("food_name") val foodName: String,
     @SerialName("storage_location") val storageLocation: String,
     @SerialName("purchase_date") val purchaseDate: String,
@@ -70,9 +74,13 @@ class FoodStorageRepository {
         remarks: String,
         foodPhotoUrl: String?,
         recordedBy: String
-    ) {
+    ): String {
+
+        val recordId = UUID.randomUUID().toString()
+
         supabase.from("food_storage_records").insert(
             FoodStorageInsert(
+                id = recordId,
                 foodName = foodName,
                 storageLocation = storageLocation,
                 purchaseDate = purchaseDate,
@@ -82,6 +90,8 @@ class FoodStorageRepository {
                 recordedBy = recordedBy
             )
         )
+
+        return recordId
     }
 
     // Update an existing food storage record
@@ -110,35 +120,95 @@ class FoodStorageRepository {
             }
         }
     }
-    
-    // Delete a record
+
+    // Upload food storage photo to Supabase Storage
+    suspend fun uploadFoodPhoto(
+        recordId: String,
+        userId: String,
+        photoBytes: ByteArray,
+        fileExtension: String = "jpg"
+    ): String {
+
+        require(recordId.isNotBlank()) {
+            "Food record ID is required"
+        }
+
+        require(userId.isNotBlank()) {
+            "User ID is required"
+        }
+
+        require(photoBytes.isNotEmpty()) {
+            "Photo file is empty"
+        }
+
+        val extension = fileExtension
+            .trim()
+            .lowercase()
+            .removePrefix(".")
+
+        require(extension in listOf("jpg", "jpeg", "png", "webp")) {
+            "Unsupported photo format"
+        }
+
+        val photoPath = "$userId/$recordId/${UUID.randomUUID()}.$extension"
+
+        supabase.storage
+            .from("food-storage-photos")
+            .upload(photoPath, photoBytes) {
+                upsert = false
+            }
+
+        return photoPath
+    }
+
+    // Delete a food photo from Supabase Storage
+    suspend fun deleteFoodPhoto(photoPath: String) {
+        if (photoPath.isBlank()) return
+
+        supabase.storage
+            .from("food-storage-photos")
+            .delete(photoPath)
+    }
+
+    // Delete an existing food storage record and its photo
     suspend fun deleteRecord(id: String) {
+        require(id.isNotBlank()) { "Food record ID is required" }
+
+        // Get the record before deleting it
+        val record: FoodStorageRecord = getRecord(id)
+
+        // Delete the database record
         supabase.from("food_storage_records").delete {
             filter {
                 eq("id", id)
             }
         }
-    }
-}
 
-// Delete a food storage record
-suspend fun deleteRecord(id: String) {
-    supabase.from("food_storage_records").delete {
-        filter {
-            eq("id", id)
-        }
-    }
-}
+        // Delete the photo separately (best effort)
+        val photoPath = record.foodPhotoUrl
 
-suspend fun getStaffName(userId: String): String {
-    val profile = supabase
-        .from("profiles")
-        .select {
-            filter {
-                eq("id", userId)
+        if (!photoPath.isNullOrBlank()) {
+            try {
+                supabase.storage
+                    .from("food-storage-photos")
+                    .delete(photoPath)
+            } catch (e: Exception) {
+                println("Warning: Failed to delete food photo: ${e.message}")
             }
         }
-        .decodeSingle<UserProfile>()
+    }
 
-    return profile.name
+    // Generate a temporary URL for viewing a private food photo
+    suspend fun getFoodPhotoSignedUrl(photoPath: String): String {
+        require(photoPath.isNotBlank()) {
+            "Photo path is required"
+        }
+
+        return supabase.storage
+            .from("food-storage-photos")
+            .createSignedUrl(
+                path = photoPath,
+                expiresIn = 60.minutes
+            )
+    }
 }

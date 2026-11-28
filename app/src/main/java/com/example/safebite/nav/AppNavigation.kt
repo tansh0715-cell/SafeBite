@@ -1,5 +1,7 @@
 package com.example.safebite.nav
 
+import android.net.Uri
+import android.webkit.MimeTypeMap
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -7,6 +9,7 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavHostController
@@ -15,8 +18,11 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
+import com.example.safebite.data.foodstorage.FoodStorageRepository
 import com.example.safebite.model.UserProfile
 import com.example.safebite.model.UserRole
+import com.example.safebite.notification.NotificationHelper
+import com.example.safebite.notification.foodstorage.FoodStorageNotificationScheduler
 import com.example.safebite.ui.components.LocalMessenger
 import com.example.safebite.ui.components.Messenger
 import com.example.safebite.ui.screen.foodstorage.FoodStorageScreen
@@ -46,6 +52,7 @@ import com.example.safebite.ui.theme.PrimaryBlue
 import com.example.safebite.ui.theme.TextSecondary
 import com.example.safebite.viewmodel.CleaningTaskViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -89,9 +96,14 @@ private fun titleFor(route: String?, role: UserRole): String = when (route) {
 fun AppNavigation(
     navController: NavHostController,
     user: UserProfile,
-    onLogout: () -> Unit
-) {
+    onLogout: () -> Unit,
+    notificationTaskId: String? = null,
+    onNotificationTaskNavigated: () -> Unit = {},
+    notificationFoodId: String? = null,
+    onNotificationFoodNavigated: () -> Unit = {}
+){
     val userRole = user.toUserRole()
+    val context = LocalContext.current
     val isManager = userRole == UserRole.MANAGER
     val cleaningTaskViewModel: CleaningTaskViewModel = viewModel()
     val startDestination = when (userRole) {
@@ -99,9 +111,42 @@ fun AppNavigation(
         UserRole.STAFF -> "CLEANING_TASK"
     }
 
+    // Navigate to Food Storage Detail when notification is clicked
+    LaunchedEffect(notificationFoodId) {
+        val foodId = notificationFoodId
+
+        if (!foodId.isNullOrBlank()) {
+            navController.navigate("FOOD_STORAGE_DETAIL/$foodId") {
+                popUpTo(startDestination) {
+                    inclusive = false
+                }
+                launchSingleTop = true
+            }
+
+            onNotificationFoodNavigated()
+        }
+    }
+
+    // Navigate to the specific Cleaning Task when notification is clicked
+    LaunchedEffect(notificationTaskId) {
+        val taskId = notificationTaskId
+
+        if (!taskId.isNullOrBlank()) {
+            navController.navigate(Routes.cleaningTaskDetail(taskId)) {
+                popUpTo(startDestination) {
+                    inclusive = false
+                }
+                launchSingleTop = true
+            }
+
+            onNotificationTaskNavigated()
+        }
+    }
+
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val messenger = remember { Messenger(scope, snackbarHost) }
+    val foodStorageRepository = remember { FoodStorageRepository() }
 
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
@@ -118,6 +163,11 @@ fun AppNavigation(
     var editingTaskId by remember { mutableStateOf<String?>(null) }
     var editingTaskDraft by remember { mutableStateOf<CleaningTaskDraft?>(null) }
 
+    // Preserve the action during the 60-second countdown
+    var pendingTaskDraft by remember { mutableStateOf<CleaningTaskDraft?>(null) }
+    var pendingTaskId by remember { mutableStateOf<String?>(null) }
+    var pendingTaskIsUpdate by remember { mutableStateOf(false) }
+
     var hygieneRefreshKey by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(showTaskSuccess) {
@@ -129,15 +179,17 @@ fun AppNavigation(
         if (showTaskSuccess && remainingSeconds <= 0) {
             showTaskSuccess = false
 
-            val draft = createdTaskDraft
+            val draft = pendingTaskDraft
+            val taskId = pendingTaskId
+            val isUpdate = pendingTaskIsUpdate
 
             if (draft != null) {
 
-                if (editingTaskId != null) {
+                if (isUpdate && taskId != null) {
 
                     // Update existing task
                     cleaningTaskViewModel.updateTask(
-                        taskId = editingTaskId!!,
+                        taskId = taskId,
                         cleaningArea = draft.cleaningArea,
                         taskName = draft.taskName,
                         description = draft.description,
@@ -160,6 +212,11 @@ fun AppNavigation(
                     )
                 }
             }
+
+            // Clear pending action
+            pendingTaskDraft = null
+            pendingTaskId = null
+            pendingTaskIsUpdate = false
         }
     }
 
@@ -336,13 +393,138 @@ fun AppNavigation(
                         }
                     )
                 ) { backStackEntry ->
+                    val existingRecordId = backStackEntry.arguments?.getString("recordId")
+
                     FoodStorageFormScreen(
-                        recordId = backStackEntry.arguments?.getString("recordId"),
+                        recordId = existingRecordId,
                         onBack = {
                             navController.popBackStack()
                         },
+
+
                         onSave = { formData ->
-                            navController.popBackStack()
+                            scope.launch {
+                                try {
+                                    val isEditing = existingRecordId != null
+                                    val photoUriString = formData.foodPhotoUri
+
+                                    val oldRecord = if (isEditing) {
+                                        foodStorageRepository.getRecord(existingRecordId!!)
+                                    } else {
+                                        null
+                                    }
+
+                                    val oldPhotoPath = oldRecord?.foodPhotoUrl
+
+                                    //Insert new record or reuse existing ID
+                                    val recordId = if (isEditing) {
+                                        existingRecordId!!
+                                    } else {
+                                        foodStorageRepository.insertRecord(
+                                            foodName = formData.foodName,
+                                            storageLocation = formData.storageLocation,
+                                            purchaseDate = formData.purchaseDate,
+                                            expiryDate = formData.expiryDate,
+                                            remarks = formData.remarks,
+                                            foodPhotoUrl = null,
+                                            recordedBy = user.id
+                                        )
+                                    }
+
+                                    //Upload new photo if selected
+                                    val newPhotoPath = if (!photoUriString.isNullOrBlank()) {
+                                        val photoUri = Uri.parse(photoUriString)
+
+                                        val photoBytes = context.contentResolver
+                                            .openInputStream(photoUri)
+                                            ?.use { it.readBytes() }
+                                            ?: throw Exception("Unable to read selected photo")
+
+                                        val mimeType = context.contentResolver.getType(photoUri)
+
+                                        val extension = MimeTypeMap
+                                            .getSingleton()
+                                            .getExtensionFromMimeType(mimeType)
+                                            ?: "jpg"
+
+                                        foodStorageRepository.uploadFoodPhoto(
+                                            recordId = recordId,
+                                            userId = user.id,
+                                            photoBytes = photoBytes,
+                                            fileExtension = extension
+                                        )
+                                    } else {
+                                        null
+                                    }
+
+                                    //Determine the photo path to save
+                                    val photoPathToSave = when {
+                                        formData.removePhoto -> null
+                                        newPhotoPath != null -> newPhotoPath
+                                        else -> oldPhotoPath
+                                    }
+
+                                    //Update the existing record or save the new photo path
+                                    if (isEditing || newPhotoPath != null) {
+                                        foodStorageRepository.updateRecord(
+                                            id = recordId,
+                                            foodName = formData.foodName,
+                                            storageLocation = formData.storageLocation,
+                                            purchaseDate = formData.purchaseDate,
+                                            expiryDate = formData.expiryDate,
+                                            remarks = formData.remarks,
+                                            foodPhotoUrl = photoPathToSave
+                                        )
+                                    }
+                                    if (isEditing) {
+
+                                        // Cancel old notifications only if expiry date changed
+                                        if (oldRecord?.expiryDate != formData.expiryDate) {
+                                            NotificationHelper.cancelFoodStorageNotifications(
+                                                context = context,
+                                                foodRecordId = recordId
+                                            )
+                                        }
+                                    }
+
+                                    // Check notifications after adding or updating a record
+                                    FoodStorageNotificationScheduler.checkNow(
+                                        context = context,
+                                        userId = user.id,
+                                        userRole = user.role
+                                    )
+
+                                    //Delete old photo only after database update succeeds
+                                    val shouldDeleteOldPhoto =
+                                        !oldPhotoPath.isNullOrBlank() &&
+                                                oldPhotoPath != photoPathToSave
+
+                                    if (shouldDeleteOldPhoto) {
+                                        try {
+                                            foodStorageRepository.deleteFoodPhoto(oldPhotoPath!!)
+                                        } catch (e: Exception) {
+                                            messenger.show(
+                                                "New photo saved, but old photo deletion failed: ${e.message}"
+                                            )
+                                        }
+                                    }
+
+                                    messenger.show(
+                                        if (isEditing) {
+                                            "Food record updated successfully."
+                                        } else {
+                                            "Food record added successfully."
+                                        }
+                                    )
+
+                                    navController.popBackStack()
+
+                                } catch (e: Exception) {
+                                    messenger.show(
+                                        "Failed to save food record: ${e.message}"
+                                    )
+                                }
+                            }
                         }
                     )
                 }
@@ -462,6 +644,7 @@ fun AppNavigation(
                         },
 
                         startInEditMode = editingTaskId != null || editingCreatedTask,
+                        isRescheduling = editingTaskId != null,
                         showTaskSuccess = showTaskSuccess,
                         remainingSeconds = remainingSeconds,
 
@@ -481,6 +664,11 @@ fun AppNavigation(
 
                             // Save draft for countdown
                             createdTaskDraft = draft
+
+                            // Capture the original action
+                            pendingTaskDraft = draft
+                            pendingTaskId = editingTaskId
+                            pendingTaskIsUpdate = editingTaskId != null
 
                             if (editingTaskId != null) {
                                 editingTaskDraft = draft
@@ -540,6 +728,17 @@ fun AppNavigation(
                             )
 
                             navController.navigate(Routes.ADD_CLEANING_TASK)
+                        },
+
+                        onDeleted = {
+                            // Refresh Cleaning Task List
+                            cleaningTaskViewModel.loadTasks(
+                                isManager = isManager,
+                                userId = user.id
+                            )
+
+                            // Return to Cleaning Task List
+                            navController.popBackStack()
                         }
                     )
                 }

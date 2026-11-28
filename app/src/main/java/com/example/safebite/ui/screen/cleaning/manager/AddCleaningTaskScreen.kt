@@ -19,6 +19,7 @@ import com.example.safebite.ui.components.SubScreenTopBar
 import com.example.safebite.ui.theme.*
 import com.example.safebite.viewmodel.CleaningTaskViewModel
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
@@ -41,6 +42,7 @@ fun AddCleaningTaskScreen(
     showTaskSuccess: Boolean = false,
     remainingSeconds: Int = 0,
     startInEditMode: Boolean = false,
+    isRescheduling: Boolean = false,
     onBack: () -> Unit,
     onSave: (CleaningTaskDraft) -> Unit,
     onDeleteCreatedTask: () -> Unit = {},
@@ -115,6 +117,7 @@ fun AddCleaningTaskScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .background(
                 if (isFormEditable) {
                     BackgroundLight
@@ -145,7 +148,8 @@ fun AddCleaningTaskScreen(
                         onEditCreatedTask() 
                     },
                     onDelete = { showDeleteConfirmation = true },
-                    showEditAction = true
+                    showEditAction = true,
+                    isRescheduling = isRescheduling
                 )
             }
 
@@ -313,13 +317,15 @@ fun AddCleaningTaskScreen(
                     } else if (parsedTime == null) {
                         dueTimeError = true
                         dueTimeErrorMessage = "Please enter a valid time (e.g. 09:30 AM)"
-                    } else if (
-                        parsedDate != null &&
-                        parsedDate == LocalDate.now() &&
-                        !parsedTime.isAfter(LocalTime.now())
-                    ) {
-                        dueTimeError = true
-                        dueTimeErrorMessage = "Due time must be in the future"
+                    } else if (parsedDate != null) {
+                        val dueDateTime = parsedDate.atTime(parsedTime)
+                        val minimumAllowedTime = LocalDateTime.now().plusMinutes(30)
+
+                        if (dueDateTime.isBefore(minimumAllowedTime)) {
+                            dueTimeError = true
+                            dueTimeErrorMessage =
+                                "Due date and time must be at least 30 minutes from now"
+                        }
                     }
 
                     val isValid =

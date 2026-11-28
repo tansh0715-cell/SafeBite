@@ -22,11 +22,15 @@ class CleaningTaskDetailViewModel : ViewModel() {
     var staffName by mutableStateOf("")
 
     var photoSignedUrl by mutableStateOf<String?>(null)
+    // Upload Photo states
+    var isUploadingPhoto by mutableStateOf(false)
+    var uploadPhotoError by mutableStateOf<String?>(null)
+    var uploadPhotoSuccess by mutableStateOf(false)
 
-    // Reschedule Task states
-    var isRescheduling by mutableStateOf(false)
-    var rescheduleError by mutableStateOf<String?>(null)
-    var rescheduleSuccess by mutableStateOf(false)
+    // Delete Task states
+    var isDeleting by mutableStateOf(false)
+    var deleteError by mutableStateOf<String?>(null)
+    var deleteSuccess by mutableStateOf(false)
 
     var isLoading by mutableStateOf(true)
     var error by mutableStateOf<String?>(null)
@@ -66,6 +70,78 @@ class CleaningTaskDetailViewModel : ViewModel() {
                 error = "Could not load cleaning task: ${e.message}"
             } finally {
                 isLoading = false
+            }
+        }
+    }
+
+    // Complete task with photo evidence
+    fun completeTaskWithPhoto(
+        taskId: String,
+        photoBytes: ByteArray,
+        fileExtension: String = "jpg"
+    ) {
+        if (isUploadingPhoto) return
+
+        viewModelScope.launch {
+            isUploadingPhoto = true
+            uploadPhotoError = null
+            uploadPhotoSuccess = false
+
+            try {
+                // Step 1: Upload photo and mark task as completed
+                taskRepo.completeTaskWithPhoto(
+                    taskId = taskId,
+                    photoBytes = photoBytes,
+                    fileExtension = fileExtension
+                )
+
+                // Step 2: Refresh task
+                val updatedTask = taskRepo.getTask(taskId)
+                task = updatedTask
+
+                // Step 3: Generate Signed URL
+                val photoPath = updatedTask.completionPhotoUrl
+
+                photoSignedUrl = if (!photoPath.isNullOrBlank()) {
+                    supabase.storage
+                        .from("cleaning-evidence")
+                        .createSignedUrl(
+                            path = photoPath,
+                            expiresIn = 3600.seconds
+                        )
+                } else {
+                    null
+                }
+
+                uploadPhotoSuccess = true
+
+            } catch (e: Exception) {
+                uploadPhotoError =
+                    "Could not complete cleaning task: ${e.message}"
+            } finally {
+                isUploadingPhoto = false
+            }
+        }
+    }
+
+    // Delete an existing cleaning task
+    fun deleteTask(taskId: String) {
+        if (isDeleting) return
+
+        viewModelScope.launch {
+            isDeleting = true
+            deleteError = null
+            deleteSuccess = false
+
+            try {
+                taskRepo.deleteTask(taskId)
+
+                deleteSuccess = true
+
+            } catch (e: Exception) {
+                deleteError = "Could not delete cleaning task: ${e.message}"
+            } finally {
+                isDeleting = false
             }
         }
     }

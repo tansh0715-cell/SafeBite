@@ -32,6 +32,9 @@ class CleaningTaskViewModel : ViewModel() {
     var createError by mutableStateOf<String?>(null)
     var createSuccess by mutableStateOf(false)
 
+    // ID of the newly created task for UI highlighting
+    var newlyCreatedTaskId by mutableStateOf<String?>(null)
+
     // Update Task states
     var isUpdating by mutableStateOf(false)
     var updateError by mutableStateOf<String?>(null)
@@ -158,10 +161,11 @@ class CleaningTaskViewModel : ViewModel() {
             isCreating = true
             createError = null
             createSuccess = false
+            newlyCreatedTaskId = null
 
             try {
-                // Step 1: Insert task into Supabase
-                taskRepo.createTask(
+                // Insert task into Supabase and get its ID
+                val createdTaskId = taskRepo.createTask(
                     cleaningArea = cleaningArea,
                     taskName = taskName,
                     description = description,
@@ -171,10 +175,13 @@ class CleaningTaskViewModel : ViewModel() {
                     createdBy = managerId
                 )
 
+                // Store the newly created task ID
+                newlyCreatedTaskId = createdTaskId
+
                 // Insert succeeded
                 createSuccess = true
 
-                // Step 2: Refresh task list separately
+                //Refresh task list separately
                 try {
                     tasks = taskRepo.allTasks()
                     error = null
