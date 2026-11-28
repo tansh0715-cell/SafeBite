@@ -17,6 +17,7 @@ import java.util.Locale
 
 private const val CLEANING_TASK_TABLE = "cleaning_tasks"
 private const val HYGIENE_REPORT_TABLE = "hygiene_reports"
+private const val PROFILES = "profiles"
 
 @Serializable
 private data class PerformanceTaskRow(
@@ -44,7 +45,7 @@ class ReportRepository {
         startDate: LocalDate,
         endDate: LocalDate
     ): List<StaffPerformanceRow> {
-        val staff = supabase.from("profiles").select {
+        val staff = supabase.from(PROFILES).select {
             filter { eq("role", "staff") }
             order("name", Order.ASCENDING)
         }.decodeList<StaffProfile>()
