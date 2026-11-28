@@ -7,15 +7,26 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.safebite.data.cleaning.CleaningTaskRepository
 import com.example.safebite.data.staff.StaffRepository
+import com.example.safebite.data.supabase.supabase
 import com.example.safebite.model.CleaningTask
+import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.launch
+import kotlin.time.Duration.Companion.seconds
 
 class CleaningTaskDetailViewModel : ViewModel() {
+
     private val taskRepo = CleaningTaskRepository()
     private val staffRepo = StaffRepository()
 
     var task by mutableStateOf<CleaningTask?>(null)
     var staffName by mutableStateOf("")
+
+    var photoSignedUrl by mutableStateOf<String?>(null)
+
+    // Reschedule Task states
+    var isRescheduling by mutableStateOf(false)
+    var rescheduleError by mutableStateOf<String?>(null)
+    var rescheduleSuccess by mutableStateOf(false)
 
     var isLoading by mutableStateOf(true)
     var error by mutableStateOf<String?>(null)
@@ -24,22 +35,38 @@ class CleaningTaskDetailViewModel : ViewModel() {
         viewModelScope.launch {
             isLoading = true
             error = null
+            photoSignedUrl = null
 
             try {
                 val loadedTask = taskRepo.getTask(taskId)
                 task = loadedTask
-                
+
                 try {
-                    val staff = staffRepo.getStaffList().find { it.id == loadedTask.assignedTo }
+                    val staff = staffRepo.getStaffList()
+                        .find { it.id == loadedTask.assignedTo }
+
                     staffName = staff?.name ?: "Unknown staff"
                 } catch (e: Exception) {
                     staffName = "Unknown staff"
                 }
-            } catch (e: Exception) {
-                error = "Could not load cleaning task"
-            }
 
-            isLoading = false
+                // Generate Signed URL for completion photo
+                val photoPath = loadedTask.completionPhotoUrl
+
+                if (!photoPath.isNullOrBlank()) {
+                    photoSignedUrl = supabase.storage
+                        .from("cleaning-evidence")
+                        .createSignedUrl(
+                            path = photoPath,
+                            expiresIn = 3600.seconds
+                        )
+                }
+
+            } catch (e: Exception) {
+                error = "Could not load cleaning task: ${e.message}"
+            } finally {
+                isLoading = false
+            }
         }
     }
 }

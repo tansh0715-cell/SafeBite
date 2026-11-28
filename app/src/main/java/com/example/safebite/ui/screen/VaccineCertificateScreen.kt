@@ -62,7 +62,7 @@ fun VaccineCertificateScreen(
         CertStatus.EXPIRING -> "Your vaccination expires soon. Please renew it." to WarningOrange
         CertStatus.REJECTED -> "Your record was rejected. Check the reason and submit again." to ErrorRed
         CertStatus.PENDING -> "Your record is waiting for the manager to check." to PrimaryBlue
-        CertStatus.VALID -> null
+        CertStatus.VALID, CertStatus.REPLACED -> null
     }
 
     Box(Modifier.fillMaxSize().background(BackgroundLight)) {
@@ -77,12 +77,14 @@ fun VaccineCertificateScreen(
                 vm.error != null -> item { ErrorBox(vm.error!!) { vm.load(userId) } }
                 vm.records.isEmpty() -> item { EmptyBox("No record yet") }
                 else -> items(vm.records, key = { it.id }) { r ->
-                    VaccinationCard(r, showName = false) { onOpenRecord(r.id) }
+                    // Records are newest first, so only the first one is the current record
+                    VaccinationCard(r, showName = false, isLatest = r.id == latest?.id) { onOpenRecord(r.id) }
                 }
             }
         }
 
-        // Only one anti-typhoid record per staff. After that, staff open the record and press "Renew record".
+        // The first record is added here. After that, staff open the latest record and press "Renew record",
+        // which adds a new record and keeps the old one as history.
         if (!vm.isLoading && vm.error == null && vm.records.isEmpty()) {
             ExtendedFloatingActionButton(
                 onClick = onAddRecord,

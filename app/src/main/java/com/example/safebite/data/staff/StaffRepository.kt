@@ -43,8 +43,8 @@ data class TaskCount(val completed: Int = 0, val pending: Int = 0)
 
 @Serializable
 private data class TaskRow(
-    @SerialName("staff_id") val staffId: String? = null,
-    @SerialName("task_status") val taskStatus: String? = null
+    @SerialName("assigned_to") val staffId: String? = null,
+    @SerialName("status") val taskStatus: String? = null
 )
 private const val CLEANING_TASK_TABLE = "cleaning_tasks"
 
@@ -116,6 +116,15 @@ class StaffRepository {
             )
         )
     }
+
+    suspend fun getActiveStaffList(): List<StaffProfile> =
+        supabase.from("profiles").select {
+            filter {
+                eq("role", "staff")
+                eq("status", "active")
+            }
+            order("name", Order.ASCENDING)
+        }.decodeList()
 
     /**
      * Completed and pending cleaning tasks per staff id.
