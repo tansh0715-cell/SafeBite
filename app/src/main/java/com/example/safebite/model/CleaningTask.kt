@@ -21,5 +21,6 @@ data class CleaningTask(
 @Serializable
 enum class CleaningTaskStatus {
     PENDING,
+    OVERDUE,
     COMPLETED
 }

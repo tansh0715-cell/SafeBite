@@ -73,6 +73,7 @@ class CleaningTaskViewModel : ViewModel() {
             when (task.status) {
                 CleaningTaskStatus.PENDING -> "Pending"
                 CleaningTaskStatus.COMPLETED -> "Completed"
+                CleaningTaskStatus.OVERDUE -> "Overdue"
             }
         }
     }

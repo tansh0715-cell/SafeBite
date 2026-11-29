@@ -8,7 +8,9 @@ import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import java.time.Instant.now
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -35,8 +37,14 @@ private data class CleaningTaskUpdate(
     val description: String,
     @SerialName("assigned_to") val assignedTo: String,
     @SerialName("due_date") val dueDate: String,
-    @SerialName("due_time")
-    val dueTime: String,
+    @SerialName("due_time") val dueTime: String,
+    val status: String,
+    @SerialName("updated_at") val updatedAt: String
+)
+
+@Serializable
+private data class CleaningTaskStatusUpdate(
+    val status: String,
     @SerialName("updated_at") val updatedAt: String
 )
 
@@ -175,6 +183,15 @@ class CleaningTaskRepository {
             TIME_FORMATTER
         ).format(DateTimeFormatter.ofPattern("HH:mm:ss"))
 
+        val newDueDateTime = LocalDate.parse(formattedDate)
+            .atTime(LocalTime.parse(formattedTime))
+
+        val newStatus = if (newDueDateTime.isAfter(LocalDateTime.now())) {
+            "PENDING"
+        } else {
+            "OVERDUE"
+        }
+
         supabase.from("cleaning_tasks").update(
             CleaningTaskUpdate(
                 cleaningArea = cleaningArea.trim(),
@@ -183,6 +200,24 @@ class CleaningTaskRepository {
                 assignedTo = assignedTo,
                 dueDate = formattedDate,
                 dueTime = formattedTime,
+                updatedAt = now().toString(),
+                status = newStatus
+            )
+        ) {
+            filter {
+                eq("id", id)
+            }
+        }
+    }
+
+    // Update cleaning task status
+    suspend fun updateTaskStatus(
+        id: String,
+        status: String
+    ) {
+        supabase.from("cleaning_tasks").update(
+            CleaningTaskStatusUpdate(
+                status = status,
                 updatedAt = java.time.Instant.now().toString()
             )
         ) {

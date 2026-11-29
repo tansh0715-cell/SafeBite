@@ -331,6 +331,11 @@ class CleaningTaskNotificationWorker(
 
                     // Notify manager when the task becomes overdue.
                     if (!now.isBefore(dueDateTime)) {
+                        // Update task status in Supabase
+                        repository.updateTaskStatus(
+                            id = task.id,
+                            status = "OVERDUE"
+                        )
 
                         val notificationSent = NotificationHelper.showNotification(
                             context = applicationContext,
