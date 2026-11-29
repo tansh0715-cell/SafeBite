@@ -1,3 +1,4 @@
+
 package com.example.safebite.ui.screen.foodstorage
 
 import androidx.compose.foundation.background
@@ -7,7 +8,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -18,10 +18,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.safebite.data.foodstorage.FoodStorageRepository
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.safebite.model.FoodStorageRecord
 import com.example.safebite.ui.components.*
 import com.example.safebite.ui.theme.*
+import com.example.safebite.viewmodel.FoodStorageViewModel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -29,44 +30,40 @@ fun FoodStorageScreen(
     userId: String,
     onAddRecord: () -> Unit,
     onEditRecord: (String) -> Unit,
-    onOpenRecord: (String) -> Unit
+    onOpenRecord: (String) -> Unit,
+    viewModel: FoodStorageViewModel = viewModel()
 ) {
-    val repository = remember { FoodStorageRepository() }
-    val scope = rememberCoroutineScope()
-
-    var records by remember {
-        mutableStateOf<List<FoodStorageRecord>>(emptyList())
-    }
-
-    var isLoading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val records = viewModel.records
+    val isLoading = viewModel.isLoading
+    val error = viewModel.error
 
     var search by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
     var selectedFilter by remember { mutableStateOf("All") }
 
     var recordToDelete by remember {
         mutableStateOf<FoodStorageRecord?>(null)
     }
 
-    var isDeleting by remember { mutableStateOf(false) }
+    val isDeleting = viewModel.isDeleting
+    val deleteError = viewModel.deleteError
+    val deleteSuccess = viewModel.deleteSuccess
 
-    fun loadRecords() {
-        scope.launch {
-            isLoading = true
-            error = null
-
-            try {
-                records = repository.allRecords()
-            } catch (e: Exception) {
-                error = "Could not load food storage records: ${e.message}"
-            } finally {
-                isLoading = false
-            }
+    // Load records when entering the screen
+    LaunchedEffect(Unit) {
+        viewModel.loadRecords()
+    }
+    LaunchedEffect(records) {
+        records.forEach { record ->
+            viewModel.loadPhotoSignedUrl(record.foodPhotoUrl)
         }
     }
 
-    LaunchedEffect(Unit) {
-        loadRecords()
+    // Close confirmation dialog after successful deletion
+    LaunchedEffect(deleteSuccess) {
+        if (deleteSuccess) {
+            recordToDelete = null
+        }
     }
 
     val filteredRecords = records.filter { record ->
@@ -118,7 +115,6 @@ fun FoodStorageScreen(
             }
 
             // Category tabs
-
             item {
                 Row(
                     modifier = Modifier
@@ -162,7 +158,6 @@ fun FoodStorageScreen(
                 }
             }
 
-
             // Loading
             if (isLoading) {
                 item {
@@ -183,8 +178,10 @@ fun FoodStorageScreen(
             else if (error != null) {
                 item {
                     ErrorBox(
-                        message = error!!,
-                        onRetry = { loadRecords() }
+                        message = error,
+                        onRetry = {
+                            viewModel.loadRecords()
+                        }
                     )
                 }
             }
@@ -211,6 +208,9 @@ fun FoodStorageScreen(
                 ) { record ->
                     FoodStorageCard(
                         record = record,
+                        photoSignedUrl = record.foodPhotoUrl?.let {
+                            viewModel.photoSignedUrls[it]
+                        },
                         onClick = {
                             onOpenRecord(record.id)
                         }
@@ -251,35 +251,44 @@ fun FoodStorageScreen(
                 Text("Delete Food Record?")
             },
             text = {
-                Text(
-                    "Are you sure you want to delete ${record.foodName}? " +
-                            "This action cannot be undone."
-                )
+                Column {
+                    Text(
+                        "Are you sure you want to delete ${record.foodName}? " +
+                                "This action cannot be undone."
+                    )
+
+                    if (deleteError != null) {
+                        Spacer(Modifier.height(8.dp))
+
+                        Text(
+                            text = deleteError,
+                            color = ErrorRed,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
                     enabled = !isDeleting,
                     onClick = {
                         scope.launch {
-                            isDeleting = true
-
                             try {
-                                repository.deleteRecord(record.id)
-
-                                records = records.filterNot {
-                                    it.id == record.id
-                                }
-
-                                recordToDelete = null
+                                viewModel.deleteRecord(record.id)
                             } catch (e: Exception) {
-                                error = "Could not delete food record: ${e.message}"
-                            } finally {
-                                isDeleting = false
+                                // Error is already stored in ViewModel.deleteError
                             }
                         }
                     }
                 ) {
-                    Text("Delete", color = ErrorRed)
+                    if (isDeleting) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(18.dp),
+                            strokeWidth = 2.dp
+                        )
+                    } else {
+                        Text("Delete", color = ErrorRed)
+                    }
                 }
             },
             dismissButton = {

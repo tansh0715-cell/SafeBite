@@ -18,7 +18,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
-import com.example.safebite.data.foodstorage.FoodStorageRepository
 import com.example.safebite.model.UserProfile
 import com.example.safebite.model.UserRole
 import com.example.safebite.notification.NotificationHelper
@@ -51,6 +50,7 @@ import com.example.safebite.ui.theme.BackgroundWhite
 import com.example.safebite.ui.theme.PrimaryBlue
 import com.example.safebite.ui.theme.TextSecondary
 import com.example.safebite.viewmodel.CleaningTaskViewModel
+import com.example.safebite.viewmodel.FoodStorageViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -106,6 +106,7 @@ fun AppNavigation(
     val context = LocalContext.current
     val isManager = userRole == UserRole.MANAGER
     val cleaningTaskViewModel: CleaningTaskViewModel = viewModel()
+    val foodStorageViewModel: FoodStorageViewModel = viewModel()
     val startDestination = when (userRole) {
         UserRole.MANAGER -> "STAFF_MANAGEMENT"
         UserRole.STAFF -> "CLEANING_TASK"
@@ -146,7 +147,6 @@ fun AppNavigation(
     val snackbarHost = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val messenger = remember { Messenger(scope, snackbarHost) }
-    val foodStorageRepository = remember { FoodStorageRepository() }
 
     val backStack by navController.currentBackStackEntryAsState()
     val currentRoute = backStack?.destination?.route
@@ -372,6 +372,7 @@ fun AppNavigation(
                 composable("FOOD_STORAGE") {
                     FoodStorageScreen(
                         userId = user.id,
+                        viewModel = foodStorageViewModel,
                         onAddRecord = {
                             navController.navigate("ADD_FOOD_RECORD")
                         },
@@ -397,11 +398,10 @@ fun AppNavigation(
 
                     FoodStorageFormScreen(
                         recordId = existingRecordId,
+                        viewModel = foodStorageViewModel,
                         onBack = {
                             navController.popBackStack()
                         },
-
-
                         onSave = { formData ->
                             scope.launch {
                                 try {
@@ -409,7 +409,7 @@ fun AppNavigation(
                                     val photoUriString = formData.foodPhotoUri
 
                                     val oldRecord = if (isEditing) {
-                                        foodStorageRepository.getRecord(existingRecordId!!)
+                                        foodStorageViewModel.getRecord(existingRecordId!!)
                                     } else {
                                         null
                                     }
@@ -420,7 +420,7 @@ fun AppNavigation(
                                     val recordId = if (isEditing) {
                                         existingRecordId!!
                                     } else {
-                                        foodStorageRepository.insertRecord(
+                                        foodStorageViewModel.insertRecord(
                                             foodName = formData.foodName,
                                             storageLocation = formData.storageLocation,
                                             purchaseDate = formData.purchaseDate,
@@ -447,7 +447,7 @@ fun AppNavigation(
                                             .getExtensionFromMimeType(mimeType)
                                             ?: "jpg"
 
-                                        foodStorageRepository.uploadFoodPhoto(
+                                        foodStorageViewModel.uploadFoodPhoto(
                                             recordId = recordId,
                                             userId = user.id,
                                             photoBytes = photoBytes,
@@ -466,7 +466,7 @@ fun AppNavigation(
 
                                     //Update the existing record or save the new photo path
                                     if (isEditing || newPhotoPath != null) {
-                                        foodStorageRepository.updateRecord(
+                                        foodStorageViewModel.updateRecord(
                                             id = recordId,
                                             foodName = formData.foodName,
                                             storageLocation = formData.storageLocation,
@@ -501,7 +501,7 @@ fun AppNavigation(
 
                                     if (shouldDeleteOldPhoto) {
                                         try {
-                                            foodStorageRepository.deleteFoodPhoto(oldPhotoPath!!)
+                                            foodStorageViewModel.deleteFoodPhoto(oldPhotoPath)
                                         } catch (e: Exception) {
                                             messenger.show(
                                                 "New photo saved, but old photo deletion failed: ${e.message}"
@@ -539,6 +539,7 @@ fun AppNavigation(
                     FoodStorageDetailScreen(
                         recordId = backStackEntry.arguments?.getString("recordId") ?: "",
                         currentUserId = user.id,
+                        viewModel = foodStorageViewModel,
                         onBack = {
                             navController.popBackStack()
                         },

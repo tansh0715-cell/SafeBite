@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
 import com.example.safebite.data.foodstorage.FoodStorageRepository
 import com.example.safebite.ui.components.ConfirmDialog
@@ -27,6 +28,7 @@ import com.example.safebite.ui.components.FormField
 import com.example.safebite.ui.components.PrimaryButton
 import com.example.safebite.ui.components.SubScreenTopBar
 import com.example.safebite.ui.theme.*
+import com.example.safebite.viewmodel.FoodStorageViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -56,7 +58,8 @@ private data class FoodStorageFormSnapshot(
 fun FoodStorageFormScreen(
     recordId: String? = null,
     onBack: () -> Unit,
-    onSave: (FoodStorageFormData) -> Unit
+    onSave: (FoodStorageFormData) -> Unit,
+    viewModel: FoodStorageViewModel = viewModel()
 ) {
     val isEditing = recordId != null
 
@@ -67,12 +70,13 @@ fun FoodStorageFormScreen(
     var remarks by remember { mutableStateOf("") }
     var selectedPhoto by remember { mutableStateOf<Uri?>(null) }
     var removeExistingPhoto by remember { mutableStateOf(false) }
-    var existingPhotoSignedUrl by remember { mutableStateOf<String?>(null) }
 
     var existingPhotoUrl by remember { mutableStateOf<String?>(null) }
-    var isLoadingRecord by remember { mutableStateOf(recordId != null) }
-    var loadError by remember { mutableStateOf<String?>(null) }
-    val repository = remember { FoodStorageRepository() }
+    val existingPhotoSignedUrl = existingPhotoUrl?.let { viewModel.photoSignedUrls[it] }
+
+    val isLoadingRecord = viewModel.isLoading
+    val loadError = viewModel.error
+
     var initialFormSnapshot by remember(recordId) { mutableStateOf<FoodStorageFormSnapshot?>(null) }
     var showDiscardConfirmation by remember { mutableStateOf(false) }
 
@@ -92,43 +96,30 @@ fun FoodStorageFormScreen(
     LaunchedEffect(recordId) {
         if (recordId == null) {
             initialFormSnapshot = currentFormSnapshot()
-        }
-
-        if (recordId != null) {
-            isLoadingRecord = true
-            loadError = null
-
-            try {
-                val record = repository.getRecord(recordId)
-
-                foodName = record.foodName
-                storageLocation = record.storageLocation
-
-                purchaseDate = LocalDate.parse(record.purchaseDate.take(10))
-                expiryDate = LocalDate.parse(record.expiryDate.take(10))
-
-                remarks = record.remarks.orEmpty()
-                existingPhotoUrl = record.foodPhotoUrl
-                initialFormSnapshot = currentFormSnapshot()
-
-            } catch (e: Exception) {
-                loadError = "Unable to load food record: ${e.message}"
-            } finally {
-                isLoadingRecord = false
-            }
+        } else {
+            viewModel.loadRecord(recordId)
         }
     }
-    LaunchedEffect(existingPhotoUrl) {
-        existingPhotoSignedUrl = null
 
-        if (!existingPhotoUrl.isNullOrBlank()) {
-            try {
-                existingPhotoSignedUrl =
-                    repository.getFoodPhotoSignedUrl(existingPhotoUrl!!)
-            } catch (e: Exception) {
-                println("Failed to load food photo: ${e.message}")
-            }
-        }
+    LaunchedEffect(viewModel.selectedRecord) {
+        val record = viewModel.selectedRecord ?: return@LaunchedEffect
+
+        if (record.id != recordId) return@LaunchedEffect
+
+        foodName = record.foodName
+        storageLocation = record.storageLocation
+
+        purchaseDate = LocalDate.parse(record.purchaseDate.take(10))
+        expiryDate = LocalDate.parse(record.expiryDate.take(10))
+
+        remarks = record.remarks.orEmpty()
+        existingPhotoUrl = record.foodPhotoUrl
+
+        initialFormSnapshot = currentFormSnapshot()
+    }
+
+    LaunchedEffect(existingPhotoUrl) {
+        viewModel.loadPhotoSignedUrl(existingPhotoUrl)
     }
 
     val hasUnsavedChanges = initialFormSnapshot != null && currentFormSnapshot() != initialFormSnapshot

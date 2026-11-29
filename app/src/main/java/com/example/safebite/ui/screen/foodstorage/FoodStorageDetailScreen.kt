@@ -11,12 +11,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
-import com.example.safebite.data.foodstorage.FoodStorageRepository
-import com.example.safebite.model.FoodStorageRecord
 import com.example.safebite.notification.NotificationHelper
 import com.example.safebite.ui.components.SubScreenTopBar
 import com.example.safebite.ui.theme.*
+import com.example.safebite.viewmodel.FoodStorageViewModel
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
@@ -28,62 +28,29 @@ fun FoodStorageDetailScreen(
     currentUserId: String,
     refreshTrigger: Int = 0,
     onBack: () -> Unit,
-    onEdit: (String) -> Unit
+    onEdit: (String) -> Unit,
+    viewModel: FoodStorageViewModel = viewModel()
 ) {
-    val repository = remember { FoodStorageRepository() }
-    val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
-    var record by remember { mutableStateOf<FoodStorageRecord?>(null) }
-    var photoSignedUrl by remember { mutableStateOf<String?>(null) }
-    var recordedByName by remember { mutableStateOf("Loading...") }
-    var isLoading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    val record = viewModel.selectedRecord
+    val isLoading = viewModel.isLoading
+    val error = viewModel.error
+    val recordedByName = viewModel.recordedByName
+
+    val photoSignedUrl = record?.foodPhotoUrl?.let { viewModel.photoSignedUrls[it] }
+
     var showDeleteDialog by remember { mutableStateOf(false) }
     var isDeleting by remember { mutableStateOf(false) }
-
-    fun loadRecord() {
-        scope.launch {
-            isLoading = true
-            error = null
-
-            try {
-                val loadedRecord = repository.getRecord(recordId)
-                record = loadedRecord
-
-                // Generate Signed URL for private Storage photo
-                photoSignedUrl = if (!loadedRecord.foodPhotoUrl.isNullOrBlank()) {
-                    try {
-                        repository.getFoodPhotoSignedUrl(
-                            loadedRecord.foodPhotoUrl
-                        )
-                    } catch (e: Exception) {
-                        android.util.Log.e(
-                            "FoodStoragePhoto",
-                            "Failed to generate signed URL",
-                            e
-                        )
-                        null
-                    }
-                } else {
-                    null
-                }
-
-                recordedByName = try {
-                    repository.getStaffName(loadedRecord.recordedBy)
-                } catch (e: Exception) {
-                    "Unknown staff"
-                }
-            } catch (e: Exception) {
-                error = "Could not load food record: ${e.message}"
-            } finally {
-                isLoading = false
-            }
-        }
-    }
+    var deleteError by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(recordId, refreshTrigger) {
-        loadRecord()
+        viewModel.loadRecord(recordId)
+    }
+
+    LaunchedEffect(record?.foodPhotoUrl) {
+        viewModel.loadPhotoSignedUrl(record?.foodPhotoUrl)
     }
 
     Column(
@@ -116,9 +83,9 @@ fun FoodStorageDetailScreen(
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text(error ?: "Something went wrong")
-
-                    TextButton(onClick = { loadRecord() }) {
+                    TextButton(
+                        onClick = { viewModel.loadRecord(recordId) }
+                    ) {
                         Text("Retry")
                     }
                 }
@@ -300,7 +267,7 @@ fun FoodStorageDetailScreen(
                             isDeleting = true
 
                             try {
-                                repository.deleteRecord(recordId)
+                                viewModel.deleteRecord(recordId)
                                 // Cancel existing Food Storage notifications
                                 NotificationHelper.cancelFoodStorageNotifications(
                                     context = context,
@@ -309,7 +276,7 @@ fun FoodStorageDetailScreen(
                                 showDeleteDialog = false
                                 onBack()
                             }catch (e: Exception) {
-                                error = "Could not delete food record: ${e.message}"
+                                deleteError = "Could not delete food record: ${e.message}"
                                 showDeleteDialog = false
                             } finally {
                                 isDeleting = false
