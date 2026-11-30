@@ -9,11 +9,7 @@ import io.github.jan.supabase.postgrest.query.Order
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 private const val CLEANING_TASK_TABLE = "cleaning_tasks"
 private const val HYGIENE_REPORT_TABLE = "hygiene_reports"
@@ -23,7 +19,6 @@ private const val PROFILES = "profiles"
 private data class PerformanceTaskRow(
     @SerialName("assigned_to") val assignedTo: String,
     @SerialName("due_date") val dueDate: String,
-    @SerialName("due_time") val dueTime: String? = null,
     val status: String? = null
 )
 
@@ -39,7 +34,7 @@ class ReportRepository {
 
     /**
      * Builds the staff performance summary from tasks whose due date is inside the period.
-     * A task is overdue when its due date/time has passed and it is not completed.
+     * Completed and overdue counts use the status stored in the database.
      */
     suspend fun getStaffPerformance(
         startDate: LocalDate,
@@ -54,18 +49,16 @@ class ReportRepository {
             filter {
                 gte("due_date", startDate.toString())
                 lte("due_date", endDate.toString())
+                neq("status","PENDING")
             }
         }.decodeList<PerformanceTaskRow>()
 
         val tasksByStaff = tasks.groupBy { it.assignedTo }
-        val now = LocalDateTime.now()
 
         return staff.map { member ->
             val memberTasks = tasksByStaff[member.id].orEmpty()
             val completed = memberTasks.count { isCompleted(it.status) }
-            val overdue = memberTasks.count { task ->
-                !isCompleted(task.status) && isPastDue(task, now)
-            }
+            val overdue = memberTasks.count { isOverdue(it.status) }
 
             StaffPerformanceRow(
                 staffId = member.id,
@@ -105,24 +98,8 @@ class ReportRepository {
     }
 
     private fun isCompleted(status: String?): Boolean =
-        status?.contains("complete", ignoreCase = true) == true
+        status?.trim()?.equals("COMPLETED", ignoreCase = true) == true
 
-    private fun isPastDue(task: PerformanceTaskRow, now: LocalDateTime): Boolean {
-        val date = runCatching { LocalDate.parse(task.dueDate.take(10)) }.getOrNull()
-            ?: return false
-        val time = parseDueTime(task.dueTime)
-        return LocalDateTime.of(date, time).isBefore(now)
-    }
-
-    private fun parseDueTime(value: String?): LocalTime {
-        if (value.isNullOrBlank()) return LocalTime.MAX
-
-        val shortValue = value.take(8)
-        runCatching { LocalTime.parse(shortValue) }.getOrNull()?.let { return it }
-
-        val twelveHour = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH)
-        runCatching { LocalTime.parse(value.trim(), twelveHour) }.getOrNull()?.let { return it }
-
-        return LocalTime.MAX
-    }
+    private fun isOverdue(status: String?): Boolean =
+        status?.trim()?.equals("OVERDUE", ignoreCase = true) == true
 }
