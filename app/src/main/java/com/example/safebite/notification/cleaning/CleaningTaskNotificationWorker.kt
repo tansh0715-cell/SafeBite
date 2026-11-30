@@ -307,7 +307,10 @@ class CleaningTaskNotificationWorker(
 
                 tasks.forEach { task ->
 
-                    if (task.status != CleaningTaskStatus.PENDING) {
+                    if (
+                        task.status != CleaningTaskStatus.PENDING &&
+                        task.status != CleaningTaskStatus.OVERDUE
+                    ) {
                         return@forEach
                     }
 
