@@ -46,6 +46,7 @@ fun AddCleaningTaskScreen(
     onBack: () -> Unit,
     onSave: (CleaningTaskDraft) -> Unit,
     onDeleteCreatedTask: () -> Unit = {},
+    onDeleteDialogVisibilityChanged: (Boolean) -> Unit = {},
     onEditCreatedTask: () -> Unit
 ) {
     var cleaningArea by remember(initialDraft) { mutableStateOf(initialDraft?.cleaningArea ?: "") }
@@ -95,8 +96,10 @@ fun AddCleaningTaskScreen(
                 dueDate != originalDueDate ||
                 dueTime != originalDueTime
 
+    val shouldConfirmLeave = hasUnsavedChanges || (startInEditMode && !showTaskSuccess)
+
     fun handleBack() {
-        if (hasUnsavedChanges) {
+        if (shouldConfirmLeave) {
             showLeaveConfirmation = true
         } else {
             onBack()
@@ -104,7 +107,7 @@ fun AddCleaningTaskScreen(
     }
 
     BackHandler(
-        enabled = hasUnsavedChanges && !showLeaveConfirmation
+        enabled = shouldConfirmLeave && !showLeaveConfirmation
     ) {
         showLeaveConfirmation = true
     }
@@ -147,7 +150,10 @@ fun AddCleaningTaskScreen(
                         isFormEditable = true 
                         onEditCreatedTask() 
                     },
-                    onDelete = { showDeleteConfirmation = true },
+                    onDelete = {
+                        showDeleteConfirmation = true
+                        onDeleteDialogVisibilityChanged(true)
+                    },
                     showEditAction = true,
                     isRescheduling = isRescheduling
                 )
@@ -360,6 +366,7 @@ fun AddCleaningTaskScreen(
         AlertDialog(
             onDismissRequest = {
                 showDeleteConfirmation = false
+                onDeleteDialogVisibilityChanged(false)
             },
             title = {
                 Text("Delete Cleaning Task?")
@@ -371,6 +378,7 @@ fun AddCleaningTaskScreen(
                 TextButton(
                     onClick = {
                         showDeleteConfirmation = false
+                        onDeleteDialogVisibilityChanged(false)
                         onDeleteCreatedTask()
                     }
                 ) {
@@ -381,6 +389,7 @@ fun AddCleaningTaskScreen(
                 TextButton(
                     onClick = {
                         showDeleteConfirmation = false
+                        onDeleteDialogVisibilityChanged(false)
                     }
                 ) {
                     Text("Cancel")
@@ -391,8 +400,8 @@ fun AddCleaningTaskScreen(
 
     if (showLeaveConfirmation) {
         ConfirmDialog(
-            title = "Leave this page?",
-            text = "Your unsaved changes will be lost. Are you sure you want to leave?",
+            title = "Leave Editing Mode?",
+            text = "Are you sure you want to leave editing mode? Your changes will not be saved.",
             confirmText = "Leave",
             danger = true,
             onConfirm = {

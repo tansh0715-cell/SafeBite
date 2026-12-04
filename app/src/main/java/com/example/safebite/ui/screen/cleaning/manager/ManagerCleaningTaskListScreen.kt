@@ -33,6 +33,7 @@ fun ManagerCleaningTaskListScreen(
     remainingSeconds: Int,
     onEditCreatedTask: () -> Unit,
     onDeleteCreatedTask: () -> Unit,
+    onDeleteDialogVisibilityChanged: (Boolean) -> Unit = {},
     viewModel: CleaningTaskViewModel = viewModel()
 ) {
     var showDeleteConfirmation by remember { mutableStateOf(false) }
@@ -142,6 +143,7 @@ fun ManagerCleaningTaskListScreen(
                             onEdit = onEditCreatedTask,
                             onDelete = {
                                 showDeleteConfirmation = true
+                                onDeleteDialogVisibilityChanged(true)
                             },
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -216,6 +218,7 @@ fun ManagerCleaningTaskListScreen(
         AlertDialog(
             onDismissRequest = {
                 showDeleteConfirmation = false
+                onDeleteDialogVisibilityChanged(false)
             },
             title = {
                 Text("Delete Cleaning Task?")
@@ -229,6 +232,7 @@ fun ManagerCleaningTaskListScreen(
                 TextButton(
                     onClick = {
                         showDeleteConfirmation = false
+                        onDeleteDialogVisibilityChanged(false)
                         onDeleteCreatedTask()
                     }
                 ) {
@@ -242,6 +246,7 @@ fun ManagerCleaningTaskListScreen(
                 TextButton(
                     onClick = {
                         showDeleteConfirmation = false
+                        onDeleteDialogVisibilityChanged(false)
                     }
                 ) {
                     Text("Cancel")

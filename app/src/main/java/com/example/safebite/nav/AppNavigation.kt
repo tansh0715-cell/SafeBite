@@ -156,6 +156,8 @@ fun AppNavigation(
     // Temporary task notification state
     var showTaskSuccess by remember { mutableStateOf(false) }
     var remainingSeconds by remember { mutableIntStateOf(60) }
+    var isTaskCountdownPaused by remember { mutableStateOf(false) }
+
     var createdTaskDraft by remember { mutableStateOf<CleaningTaskDraft?>(null) }
     var editingCreatedTask by remember { mutableStateOf(false) }
 
@@ -170,10 +172,17 @@ fun AppNavigation(
 
     var hygieneRefreshKey by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(showTaskSuccess) {
-        while (showTaskSuccess && remainingSeconds > 0) {
+    LaunchedEffect(showTaskSuccess, isTaskCountdownPaused) {
+        while (
+            showTaskSuccess &&
+            !isTaskCountdownPaused &&
+            remainingSeconds > 0
+        ) {
             delay(1000L)
-            remainingSeconds--
+
+            if (!isTaskCountdownPaused) {
+                remainingSeconds--
+            }
         }
 
         if (showTaskSuccess && remainingSeconds <= 0) {
@@ -354,11 +363,22 @@ fun AppNavigation(
                                 navController.navigate(Routes.ADD_CLEANING_TASK)
                             },
 
+                            onDeleteDialogVisibilityChanged = { isVisible ->
+                                isTaskCountdownPaused = isVisible
+                            },
+
                             onDeleteCreatedTask = {
                                 showTaskSuccess = false
-                                remainingSeconds = 60
+                                isTaskCountdownPaused = false
+                                remainingSeconds = 0
+
                                 createdTaskDraft = null
                                 editingCreatedTask = false
+
+                                // Clear pending action
+                                pendingTaskDraft = null
+                                pendingTaskId = null
+                                pendingTaskIsUpdate = false
                             }
                         )
                     } else {
@@ -656,6 +676,10 @@ fun AppNavigation(
                             remainingSeconds = 60
                         },
 
+                        onDeleteDialogVisibilityChanged = { isVisible ->
+                            isTaskCountdownPaused = isVisible
+                        },
+
                         onBack = {
                             editingCreatedTask = false
                             navController.popBackStack()
@@ -688,8 +712,13 @@ fun AppNavigation(
                         onDeleteCreatedTask = {
                             showTaskSuccess = false
                             remainingSeconds = 0
+                            isTaskCountdownPaused = false
                             createdTaskDraft = null
                             editingCreatedTask = false
+
+                            pendingTaskDraft = null
+                            pendingTaskId = null
+                            pendingTaskIsUpdate = false
 
                             // Return to Cleaning Task List after deletion
                             navController.popBackStack()
