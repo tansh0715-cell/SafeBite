@@ -4,10 +4,13 @@ import com.example.safebite.data.supabase.supabase
 import com.example.safebite.model.FoodStorageRecord
 import com.example.safebite.model.UserProfile
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import java.time.Instant
 import java.util.UUID
 import kotlin.time.Duration.Companion.minutes
@@ -56,13 +59,14 @@ class FoodStorageRepository {
 
     // Get staff name using recorded_by (profiles.id)
     suspend fun getStaffName(userId: String): String {
-        val profile = supabase.from("profiles").select {
-            filter {
-                eq("id", userId)
+        val result = supabase.postgrest.rpc(
+            "get_staff_name",
+            buildJsonObject {
+                put("p_user_id", userId)
             }
-        }.decodeSingle<StaffNameResult>()
+        ).decodeSingle<StaffNameResult>()
 
-        return profile.name
+        return result.name
     }
 
     // Insert a new food storage record
