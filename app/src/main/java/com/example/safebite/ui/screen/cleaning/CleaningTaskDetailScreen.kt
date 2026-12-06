@@ -109,11 +109,6 @@ fun CleaningTaskDetailRoute(
             onDeleted()
         }
     }
-    LaunchedEffect(viewModel.uploadPhotoSuccess) {
-        if (viewModel.uploadPhotoSuccess) {
-            onBack()
-        }
-    }
 
     if (viewModel.isLoading) {
         LoadingBox()

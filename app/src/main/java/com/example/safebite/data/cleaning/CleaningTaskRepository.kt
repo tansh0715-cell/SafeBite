@@ -218,7 +218,7 @@ class CleaningTaskRepository {
         supabase.from("cleaning_tasks").update(
             CleaningTaskStatusUpdate(
                 status = status,
-                updatedAt = java.time.Instant.now().toString()
+                updatedAt = now().toString()
             )
         ) {
             filter {
