@@ -3,6 +3,7 @@ package com.example.safebite.data.cleaning
 
 import com.example.safebite.data.supabase.supabase
 import com.example.safebite.model.CleaningTask
+import com.example.safebite.model.CleaningTaskStatus
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.storage.storage
@@ -274,10 +275,10 @@ class CleaningTaskRepository {
                 upsert = false
             }
 
-        // Update task only after photo upload succeeds
+        // Update cleaning task in Supabase
         val now = java.time.Instant.now().toString()
 
-        supabase.from("cleaning_tasks").update(
+        val updatedTask = supabase.from("cleaning_tasks").update(
             CleaningTaskCompleteUpdate(
                 completionPhotoUrl = photoPath,
                 status = "COMPLETED",
@@ -285,11 +286,22 @@ class CleaningTaskRepository {
                 updatedAt = now
             )
         ) {
+            select()
             filter {
                 eq("id", taskId)
             }
+        }.decodeSingle<CleaningTask>()
+
+        // Verify the database update
+        check(updatedTask.status == CleaningTaskStatus.COMPLETED) {
+            "Cleaning task was not updated to COMPLETED."
+        }
+
+        check(updatedTask.completionPhotoUrl == photoPath) {
+            "Completion photo path was not saved."
         }
 
         return photoPath
     }
+
 }

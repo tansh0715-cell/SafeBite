@@ -106,6 +106,10 @@ class CleaningTaskNotificationWorker(
                 preferenceKey,
                 emptySet()
             )?.toSet() ?: emptySet()
+            // Store task IDs that have been rescheduled
+
+            val rescheduledTaskIds = mutableSetOf<String>()
+
             // Detect rescheduled tasks and cancel old notifications
             tasks.forEach { task ->
 
@@ -123,6 +127,20 @@ class CleaningTaskNotificationWorker(
                     previousDueKey != null &&
                     previousDueKey != currentDueKey
                 ) {
+
+                    // Record rescheduled tasks for Staff New Task Notification
+                    if (
+                        role == "staff" &&
+                        task.status == CleaningTaskStatus.PENDING
+                    ) {
+                        rescheduledTaskIds.add(task.id)
+
+                        // Remove the previous New Task Notification
+                        NotificationHelper.cancelNotification(
+                            applicationContext,
+                            task.id.hashCode()
+                        )
+                    }
 
                     // Cancel old Pending Reminder
                     NotificationHelper.cancelNotification(
@@ -161,8 +179,7 @@ class CleaningTaskNotificationWorker(
             if (role == "staff" && initialized) {
 
                 val newTasks = tasks.filter { task ->
-                    task.id !in previousTaskIds &&
-                            task.status == CleaningTaskStatus.PENDING
+                    (task.id !in previousTaskIds || task.id in rescheduledTaskIds) && task.status == CleaningTaskStatus.PENDING
                 }
 
                 newTasks.forEach { task ->
@@ -261,7 +278,7 @@ class CleaningTaskNotificationWorker(
                 }
             }
 
-            // Due Time Reminder
+            // Staff Overdue Notification
             if (role == "staff") {
 
                 val now = Instant.now()
@@ -269,66 +286,17 @@ class CleaningTaskNotificationWorker(
 
                 tasks.forEach { task ->
 
-                    if (task.status != CleaningTaskStatus.PENDING) {
+                    if (
+                        task.status != CleaningTaskStatus.PENDING &&
+                        task.status != CleaningTaskStatus.OVERDUE
+                    ) {
                         return@forEach
                     }
 
                     val dueDateTime = getDueDateTime(task, zoneId)
                         ?: return@forEach
 
-                    val dueKey = "${task.dueDate}_${task.dueTime}"
-
-                    val reminderKey =
-                        "due_reminder_${userId}_${task.id}"
-
-                    val previousReminderDue = prefs.getString(
-                        reminderKey,
-                        null
-                    )
-
-                    // Already handled this due cycle.
-                    if (previousReminderDue == dueKey) {
-                        return@forEach
-                    }
-
-                    // Send when the due time has been reached.
-                    if (!now.isBefore(dueDateTime)) {
-
-                        val notificationSent = NotificationHelper.showNotification(
-                            context = applicationContext,
-                            title = "Cleaning Task Due",
-                            message = "Your cleaning task is due now. Please complete it as soon as possible.",
-                            notificationId = "due_${task.id}".hashCode(),
-                            taskId = task.id
-                        )
-
-                        if (notificationSent) {
-                            prefs.edit()
-                                .putString(reminderKey, dueKey)
-                                .apply()
-                        }
-                    }
-                }
-            }
-
-
-// Staff Overdue Notification
-            if (role == "staff") {
-
-                val now = Instant.now()
-                val zoneId = ZoneId.systemDefault()
-
-                tasks.forEach { task ->
-
-                    // Only check overdue tasks.
-                    if (task.status != CleaningTaskStatus.OVERDUE) {
-                        return@forEach
-                    }
-
-                    val dueDateTime = getDueDateTime(task, zoneId)
-                        ?: return@forEach
-
-                    // Confirm that the due time has passed.
+                    // Only notify after the actual due time.
                     if (now.isBefore(dueDateTime)) {
                         return@forEach
                     }
@@ -343,6 +311,9 @@ class CleaningTaskNotificationWorker(
                         null
                     )
 
+                    val notificationId =
+                        "staff_overdue_${task.id}".hashCode()
+
                     // Already notified for this due cycle.
                     if (previousDue == dueKey) {
                         return@forEach
@@ -352,7 +323,7 @@ class CleaningTaskNotificationWorker(
                         context = applicationContext,
                         title = "Overdue Cleaning Task",
                         message = "Your cleaning task is overdue. Please complete it as soon as possible.",
-                        notificationId = "staff_overdue_${task.id}".hashCode(),
+                        notificationId = notificationId,
                         taskId = task.id
                     )
 
@@ -363,7 +334,6 @@ class CleaningTaskNotificationWorker(
                     }
                 }
             }
-
 
             // Manager Overdue Notification
             if (role == "manager") {

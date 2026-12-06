@@ -36,8 +36,14 @@ object CleaningTaskNotificationScheduler {
                 .setConstraints(constraints)
                 .build()
 
+        val workName = if (userRole == "staff") {
+            "cleaning_task_staff_sync_$userId"
+        } else {
+            "cleaning_task_foreground_sync_$userId"
+        }
+
         workManager.enqueueUniqueWork(
-            "cleaning_task_foreground_sync_$userId",
+            workName,
             ExistingWorkPolicy.KEEP,
             syncWork
         )
@@ -67,8 +73,14 @@ object CleaningTaskNotificationScheduler {
                 .setConstraints(constraints)
                 .build()
 
+        val workName = if (userRole == "staff") {
+            "cleaning_task_staff_sync_$userId"
+        } else {
+            "cleaning_task_sync_now_$userId"
+        }
+
         workManager.enqueueUniqueWork(
-            "cleaning_task_sync_now_$userId",
+            workName,
             ExistingWorkPolicy.KEEP,
             immediateWork
         )
@@ -94,7 +106,10 @@ object CleaningTaskNotificationScheduler {
 
         val workManager = WorkManager.getInstance(context)
 
+        // Cancel all cleaning task notification work for this user.
         workManager.cancelUniqueWork("cleaning_task_sync_now_$userId")
+        workManager.cancelUniqueWork("cleaning_task_foreground_sync_$userId")
         workManager.cancelUniqueWork("cleaning_task_periodic_sync_$userId")
+        workManager.cancelUniqueWork("cleaning_task_staff_sync_$userId")
     }
 }

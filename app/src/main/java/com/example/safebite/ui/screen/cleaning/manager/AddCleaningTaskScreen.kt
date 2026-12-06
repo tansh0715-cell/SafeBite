@@ -154,8 +154,7 @@ fun AddCleaningTaskScreen(
                         showDeleteConfirmation = true
                         onDeleteDialogVisibilityChanged(true)
                     },
-                    showEditAction = true,
-                    isRescheduling = isRescheduling
+                    showEditAction = true
                 )
             }
 

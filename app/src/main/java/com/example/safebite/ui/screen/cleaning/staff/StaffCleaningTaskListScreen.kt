@@ -92,8 +92,8 @@ fun StaffCleaningTaskListScreen(
                     item {
                         ErrorBox(viewModel.error!!) {
                             viewModel.loadTasks(
-                                isManager = true,
-                                userId = userId
+                                isManager = false,
+                                userId = staffId
                             )
                         }
                     }

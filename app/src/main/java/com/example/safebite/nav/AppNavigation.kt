@@ -347,6 +347,9 @@ fun AppNavigation(
 
                             onAddTask = {
                                 editingCreatedTask = false
+                                editingTaskId = null
+                                editingTaskDraft = null
+
                                 navController.navigate(Routes.ADD_CLEANING_TASK)
                             },
 
@@ -654,7 +657,6 @@ fun AppNavigation(
                 }
                 
                 // ----- Cleaning Task Management -----
-
                 composable(Routes.ADD_CLEANING_TASK) {
                     AddCleaningTaskScreen(
                         viewModel = cleaningTaskViewModel,
@@ -682,6 +684,12 @@ fun AppNavigation(
 
                         onBack = {
                             editingCreatedTask = false
+
+                            if (!showTaskSuccess) {
+                                editingTaskId = null
+                                editingTaskDraft = null
+                            }
+
                             navController.popBackStack()
                         },
 

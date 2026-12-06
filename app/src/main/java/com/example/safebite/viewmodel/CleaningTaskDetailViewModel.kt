@@ -9,6 +9,7 @@ import com.example.safebite.data.cleaning.CleaningTaskRepository
 import com.example.safebite.data.staff.StaffRepository
 import com.example.safebite.data.supabase.supabase
 import com.example.safebite.model.CleaningTask
+import com.example.safebite.model.CleaningTaskStatus
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
@@ -74,6 +75,7 @@ class CleaningTaskDetailViewModel : ViewModel() {
         }
     }
 
+
     // Complete task with photo evidence
     fun completeTaskWithPhoto(
         taskId: String,
@@ -88,31 +90,51 @@ class CleaningTaskDetailViewModel : ViewModel() {
             uploadPhotoSuccess = false
 
             try {
-                // Step 1: Upload photo and mark task as completed
-                taskRepo.completeTaskWithPhoto(
+                // Step 1: Upload photo and update task in Supabase
+                val uploadedPhotoPath = taskRepo.completeTaskWithPhoto(
                     taskId = taskId,
                     photoBytes = photoBytes,
                     fileExtension = fileExtension
                 )
 
-                // Step 2: Refresh task
+                // Step 2: Reload the latest task from Supabase
                 val updatedTask = taskRepo.getTask(taskId)
+
+                // Verify completed status
+                check(updatedTask.status == CleaningTaskStatus.COMPLETED) {
+                    "Supabase did not save the task status as COMPLETED."
+                }
+
+                // Verify completion photo path
+                check(updatedTask.completionPhotoUrl == uploadedPhotoPath) {
+                    "Supabase did not save the completion photo path."
+                }
+
+                // Update UI state
                 task = updatedTask
 
-                // Step 3: Generate Signed URL
+                // Step 3: Generate signed URL for completion photo
                 val photoPath = updatedTask.completionPhotoUrl
 
                 photoSignedUrl = if (!photoPath.isNullOrBlank()) {
-                    supabase.storage
-                        .from("cleaning-evidence")
-                        .createSignedUrl(
-                            path = photoPath,
-                            expiresIn = 3600.seconds
-                        )
+                    try {
+                        supabase.storage
+                            .from("cleaning-evidence")
+                            .createSignedUrl(
+                                path = photoPath,
+                                expiresIn = 3600.seconds
+                            )
+                    } catch (photoError: Exception) {
+                        uploadPhotoError =
+                            "Task completed, but photo preview could not be loaded: ${photoError.message}"
+
+                        null
+                    }
                 } else {
                     null
                 }
 
+                // Only mark success after database verification
                 uploadPhotoSuccess = true
 
             } catch (e: Exception) {

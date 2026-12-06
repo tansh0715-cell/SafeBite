@@ -23,8 +23,7 @@ fun TaskSuccessNotification(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
     modifier: Modifier = Modifier,
-    showEditAction: Boolean = true,
-    isRescheduling: Boolean = false
+    showEditAction: Boolean = true
 ) {
     val progress = (remainingSeconds / 60f).coerceIn(0f, 1f)
     val timeText = "00:%02d".format(remainingSeconds.coerceAtLeast(0))
@@ -60,11 +59,7 @@ fun TaskSuccessNotification(
                 Spacer(Modifier.width(8.dp))
 
                 Text(
-                    text = if (isRescheduling) {
-                        "Task rescheduled successfully"
-                    } else {
-                        "Task created successfully"
-                    },
+                    text = "Task saved successfully",
                     style = MaterialTheme.typography.titleSmall,
                     color = TextPrimary,
                     modifier = Modifier.weight(1f)
@@ -83,11 +78,7 @@ fun TaskSuccessNotification(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = if (isRescheduling) {
-                        "Edit within 60 seconds"
-                    } else {
-                        "Edit or delete within 60 seconds"
-                    },
+                    text = "Edit or delete within 60 seconds",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -114,26 +105,24 @@ fun TaskSuccessNotification(
                         }
                     }
 
-                    if (!isRescheduling) {
-                        TextButton(
-                            onClick = onDelete,
-                            enabled = remainingSeconds > 0,
-                            contentPadding = PaddingValues(
-                                horizontal = 6.dp,
-                                vertical = 0.dp
-                            ),
-                            colors = ButtonDefaults.textButtonColors(
-                                contentColor = ErrorRed
-                            )
-                        ) {
-                            Icon(
-                                imageVector = Icons.Default.Delete,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Spacer(Modifier.width(3.dp))
-                            Text("Delete")
-                        }
+                    TextButton(
+                        onClick = onDelete,
+                        enabled = remainingSeconds > 0,
+                        contentPadding = PaddingValues(
+                            horizontal = 6.dp,
+                            vertical = 0.dp
+                        ),
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = ErrorRed
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = null,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Spacer(Modifier.width(3.dp))
+                        Text("Delete")
                     }
                 }
             }

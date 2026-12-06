@@ -221,7 +221,7 @@ fun ManagerCleaningTaskListScreen(
                 onDeleteDialogVisibilityChanged(false)
             },
             title = {
-                Text("Delete Cleaning Task?")
+                Text("Delete Temporary Draft?")
             },
             text = {
                 Text(
