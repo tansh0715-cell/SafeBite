@@ -165,6 +165,12 @@ class CleaningTaskNotificationWorker(
                         applicationContext,
                         "staff_overdue_${task.id}".hashCode()
                     )
+                    // Clear notification records from the previous due cycle
+                    prefs.edit()
+                        .remove("pending_reminder_${userId}_${task.id}")
+                        .remove("staff_overdue_${userId}_${task.id}")
+                        .remove("manager_overdue_${userId}_${task.id}")
+                        .apply()
                 }
 
                 // Save the current due cycle
