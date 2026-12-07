@@ -36,7 +36,6 @@ private const val BUCKET = "vaccination-docs"
 private val WITH_STAFF_NAME = Columns.raw("*, profiles!vaccinations_profile_id_fkey(name)")
 
 class VaccinationRepository {
-
     suspend fun myRecords(staffId: String): List<Vaccination> =
         supabase.from(TABLE).select(WITH_STAFF_NAME) {
             filter { eq("profile_id", staffId) }
