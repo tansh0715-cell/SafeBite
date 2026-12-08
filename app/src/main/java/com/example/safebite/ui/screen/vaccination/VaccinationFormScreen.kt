@@ -40,7 +40,6 @@ private const val MAX_FILE_BYTES = 5 * 1024 * 1024 // 5 MB
 class VaccinationFormViewModel : ViewModel() {
     private val repo = VaccinationRepository()
 
-    var loadedFor by mutableStateOf<String?>(null)
     var isLoading by mutableStateOf(false)
     var isSaving by mutableStateOf(false)
 
@@ -57,24 +56,6 @@ class VaccinationFormViewModel : ViewModel() {
     var docError by mutableStateOf<String?>(null)
 
     val hasDocument: Boolean get() = pickedImage != null || existingDocUrl != null
-
-    /** When renewing, fill the form with the old record. */
-    fun loadExisting(recordId: String) {
-        if (loadedFor == recordId) return
-        loadedFor = recordId
-        viewModelScope.launch {
-            isLoading = true
-            try {
-                val r = repo.getRecord(recordId)
-                certificateNumber = r.certificateNumber
-                existingDocUrl = r.documentUrl
-                // Dates are left empty on purpose: the staff enters the new dates
-            } catch (e: Exception) {
-                // keep the form empty if loading fails
-            }
-            isLoading = false
-        }
-    }
 
     fun validate(): Boolean {
         val today = LocalDate.now()
@@ -121,9 +102,9 @@ class VaccinationFormViewModel : ViewModel() {
                     else "New record submitted. Your old record is kept. Waiting for manager approval."
                 )
                 onDone()
-            } catch (e: HttpRequestException) {
+            } catch (_: HttpRequestException) {
                 onMessage("No internet connection. Your input is kept, please try again.")
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 onMessage("Could not save the record. Please try again.")
             }
             isSaving = false
