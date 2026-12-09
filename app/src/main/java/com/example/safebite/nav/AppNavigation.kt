@@ -179,7 +179,6 @@ fun AppNavigation(
             remainingSeconds > 0
         ) {
             delay(1000L)
-
             if (!isTaskCountdownPaused) {
                 remainingSeconds--
             }
@@ -193,9 +192,7 @@ fun AppNavigation(
             val isUpdate = pendingTaskIsUpdate
 
             if (draft != null) {
-
                 if (isUpdate && taskId != null) {
-
                     // Update existing task
                     cleaningTaskViewModel.updateTask(
                         taskId = taskId,
@@ -206,9 +203,7 @@ fun AppNavigation(
                         dueDate = draft.dueDate,
                         dueTime = draft.dueTime
                     )
-
                 } else {
-
                     // Create new task
                     cleaningTaskViewModel.createTask(
                         cleaningArea = draft.cleaningArea,
@@ -221,7 +216,6 @@ fun AppNavigation(
                     )
                 }
             }
-
             // Clear pending action
             pendingTaskDraft = null
             pendingTaskId = null
@@ -667,7 +661,6 @@ fun AppNavigation(
                         },
 
                         startInEditMode = editingTaskId != null || editingCreatedTask,
-                        isRescheduling = editingTaskId != null,
                         showTaskSuccess = showTaskSuccess,
                         remainingSeconds = remainingSeconds,
 
@@ -744,7 +737,6 @@ fun AppNavigation(
                         onBack = { navController.popBackStack() },
 
                         onReschedule = { task ->
-
                             editingTaskId = task.id
 
                             editingTaskDraft = CleaningTaskDraft(
@@ -764,7 +756,6 @@ fun AppNavigation(
                                         )
                                     )
                             )
-
                             navController.navigate(Routes.ADD_CLEANING_TASK)
                         },
 

@@ -42,14 +42,10 @@ class CleaningTaskViewModel : ViewModel() {
 
     var search by mutableStateOf("")
     var statusFilter by mutableStateOf("All")
-    var staffFilter by mutableStateOf("All")
 
     val statusFilters = listOf(
         "All", "Pending", "Completed", "Overdue"
     )
-
-    val staffFilters: List<String>
-        get() = listOf("All") + staffList.map { it.name }
 
     // Check whether a task is overdue
     private fun isOverdue(task: CleaningTask): Boolean {
@@ -97,11 +93,7 @@ class CleaningTaskViewModel : ViewModel() {
                 statusFilter == "All" ||
                         displayStatus(task) == statusFilter
 
-            val matchStaff =
-                staffFilter == "All" ||
-                        staffName(task.assignedTo) == staffFilter
-
-            matchSearch && matchStatus && matchStaff
+            matchSearch && matchStatus
         }
 
     // Load tasks according to user role

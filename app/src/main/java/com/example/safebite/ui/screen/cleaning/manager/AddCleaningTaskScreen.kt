@@ -42,7 +42,6 @@ fun AddCleaningTaskScreen(
     showTaskSuccess: Boolean = false,
     remainingSeconds: Int = 0,
     startInEditMode: Boolean = false,
-    isRescheduling: Boolean = false,
     onBack: () -> Unit,
     onSave: (CleaningTaskDraft) -> Unit,
     onDeleteCreatedTask: () -> Unit = {},

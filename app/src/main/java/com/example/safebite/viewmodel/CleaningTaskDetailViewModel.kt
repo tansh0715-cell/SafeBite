@@ -90,14 +90,14 @@ class CleaningTaskDetailViewModel : ViewModel() {
             uploadPhotoSuccess = false
 
             try {
-                // Step 1: Upload photo and update task in Supabase
+                // Upload photo and update task in Supabase
                 val uploadedPhotoPath = taskRepo.completeTaskWithPhoto(
                     taskId = taskId,
                     photoBytes = photoBytes,
                     fileExtension = fileExtension
                 )
 
-                // Step 2: Reload the latest task from Supabase
+                // Reload the latest task from Supabase
                 val updatedTask = taskRepo.getTask(taskId)
 
                 // Verify completed status
@@ -113,7 +113,7 @@ class CleaningTaskDetailViewModel : ViewModel() {
                 // Update UI state
                 task = updatedTask
 
-                // Step 3: Generate signed URL for completion photo
+                // Generate signed URL for completion photo
                 val photoPath = updatedTask.completionPhotoUrl
 
                 photoSignedUrl = if (!photoPath.isNullOrBlank()) {

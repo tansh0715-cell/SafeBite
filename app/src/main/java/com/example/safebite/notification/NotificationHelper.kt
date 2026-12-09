@@ -22,7 +22,6 @@ object NotificationHelper {
     private const val FOOD_CHANNEL_NAME = "Food Storage Notifications"
 
     // Create notification channel
-
     fun createNotificationChannel(context: Context) {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {

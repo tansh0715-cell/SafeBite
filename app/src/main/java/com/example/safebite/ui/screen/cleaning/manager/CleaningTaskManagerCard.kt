@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.safebite.model.CleaningTask
-import com.example.safebite.ui.components.SafeCard
 import com.example.safebite.ui.components.StatusLabel
 import com.example.safebite.ui.theme.*
 import java.time.LocalDate

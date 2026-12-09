@@ -114,27 +114,17 @@ class CleaningTaskNotificationWorker(
             tasks.forEach { task ->
 
                 val currentDueKey = "${task.dueDate}_${task.dueTime}"
-
                 val cycleKey = "last_due_cycle_${userId}_${task.id}"
-
                 val previousDueKey = prefs.getString(
                     cycleKey,
                     null
                 )
 
                 // Due date or time has changed.
-                if (
-                    previousDueKey != null &&
-                    previousDueKey != currentDueKey
-                ) {
-
+                if (previousDueKey != null && previousDueKey != currentDueKey) {
                     // Record rescheduled tasks for Staff New Task Notification
-                    if (
-                        role == "staff" &&
-                        task.status == CleaningTaskStatus.PENDING
-                    ) {
+                    if (role == "staff" && task.status == CleaningTaskStatus.PENDING) {
                         rescheduledTaskIds.add(task.id)
-
                         // Remove the previous New Task Notification
                         NotificationHelper.cancelNotification(
                             applicationContext,
@@ -147,24 +137,22 @@ class CleaningTaskNotificationWorker(
                         applicationContext,
                         "pending_${task.id}".hashCode()
                     )
-
                     // Cancel old Due Time Reminder
                     NotificationHelper.cancelNotification(
                         applicationContext,
                         "due_${task.id}".hashCode()
                     )
-
                     // Cancel old Manager Overdue Notification
                     NotificationHelper.cancelNotification(
                         applicationContext,
                         "overdue_${task.id}".hashCode()
                     )
-
                     // Cancel old Staff Overdue Notification
                     NotificationHelper.cancelNotification(
                         applicationContext,
                         "staff_overdue_${task.id}".hashCode()
                     )
+
                     // Clear notification records from the previous due cycle
                     prefs.edit()
                         .remove("pending_reminder_${userId}_${task.id}")
@@ -181,15 +169,14 @@ class CleaningTaskNotificationWorker(
 
             // New Task Notification
             val processedTaskIds = currentTaskIds.toMutableSet()
-
             if (role == "staff" && initialized) {
 
                 val newTasks = tasks.filter { task ->
-                    (task.id !in previousTaskIds || task.id in rescheduledTaskIds) && task.status == CleaningTaskStatus.PENDING
+                    (task.id !in previousTaskIds ||
+                            task.id in rescheduledTaskIds)
+                            && task.status == CleaningTaskStatus.PENDING
                 }
-
                 newTasks.forEach { task ->
-
                     val notificationSent = NotificationHelper.showNotification(
                         context = applicationContext,
                         title = "New Cleaning Task",
@@ -197,7 +184,6 @@ class CleaningTaskNotificationWorker(
                         notificationId = task.id.hashCode(),
                         taskId = task.id
                     )
-
                     // Retry during the next sync if notification was not submitted.
                     if (!notificationSent) {
                         processedTaskIds.remove(task.id)
@@ -217,52 +203,36 @@ class CleaningTaskNotificationWorker(
                         return@forEach
                     }
 
-                    val dueDateTime = getDueDateTime(task, zoneId)
-                        ?: return@forEach
-
+                    val dueDateTime = getDueDateTime(task, zoneId) ?: return@forEach
                     val dueKey = "${task.dueDate}_${task.dueTime}"
 
-                    val reminderKey =
-                        "pending_reminder_${userId}_${task.id}"
-
-                    val previousReminderDue = prefs.getString(
-                        reminderKey,
-                        null
-                    )
+                    val reminderKey = "pending_reminder_${userId}_${task.id}"
+                    val previousReminderDue = prefs.getString(reminderKey, null)
 
                     // Already handled this due cycle.
                     if (previousReminderDue == dueKey) {
                         return@forEach
                     }
 
-                    val remainingTime = Duration.between(
-                        now,
-                        dueDateTime
-                    )
+                    val remainingTime = Duration.between(now, dueDateTime)
 
                     // Only notify when remaining time is positive and below 30 minutes.
-                    if (
-                        remainingTime > Duration.ZERO &&
+                    if (remainingTime > Duration.ZERO &&
                         remainingTime < Duration.ofMinutes(30)
                     ) {
-
                         val createdAt = try {
                             OffsetDateTime.parse(task.createdAt).toInstant()
                         } catch (e: Exception) {
                             null
                         }
-
                         if (createdAt == null) {
                             return@forEach
                         }
 
-                        val timeFromCreationToDue = Duration.between(
-                            createdAt,
-                            dueDateTime
-                        )
+                        val timeFromCreationToDue = Duration.between(createdAt, dueDateTime)
 
+                        // Send reminder notification
                         if (timeFromCreationToDue >= Duration.ofMinutes(30)) {
-
                             val notificationSent = NotificationHelper.showNotification(
                                 context = applicationContext,
                                 title = "Cleaning Task Reminder",
@@ -270,7 +240,6 @@ class CleaningTaskNotificationWorker(
                                 notificationId = "pending_${task.id}".hashCode(),
                                 taskId = task.id
                             )
-
                             if (!notificationSent) {
                                 return@forEach
                             }
@@ -299,32 +268,24 @@ class CleaningTaskNotificationWorker(
                         return@forEach
                     }
 
-                    val dueDateTime = getDueDateTime(task, zoneId)
-                        ?: return@forEach
-
+                    val dueDateTime = getDueDateTime(task, zoneId) ?: return@forEach
                     // Only notify after the actual due time.
                     if (now.isBefore(dueDateTime)) {
                         return@forEach
                     }
 
                     val dueKey = "${task.dueDate}_${task.dueTime}"
-
-                    val notificationKey =
-                        "staff_overdue_${userId}_${task.id}"
-
+                    val notificationKey = "staff_overdue_${userId}_${task.id}"
                     val previousDue = prefs.getString(
                         notificationKey,
                         null
                     )
-
-                    val notificationId =
-                        "staff_overdue_${task.id}".hashCode()
+                    val notificationId = "staff_overdue_${task.id}".hashCode()
 
                     // Already notified for this due cycle.
                     if (previousDue == dueKey) {
                         return@forEach
                     }
-
                     val notificationSent = NotificationHelper.showNotification(
                         context = applicationContext,
                         title = "Overdue Cleaning Task",
@@ -332,7 +293,6 @@ class CleaningTaskNotificationWorker(
                         notificationId = notificationId,
                         taskId = task.id
                     )
-
                     if (notificationSent) {
                         prefs.edit()
                             .putString(notificationKey, dueKey)
