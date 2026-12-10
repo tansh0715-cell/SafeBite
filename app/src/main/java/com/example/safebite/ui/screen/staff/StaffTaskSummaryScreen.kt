@@ -79,7 +79,7 @@ fun StaffTaskSummaryScreen(
                             }
                             CountBox("Completed", c.completed, SuccessGreen)
                             Spacer(Modifier.width(8.dp))
-                            CountBox("Pending", c.pending, WarningOrange)
+                            CountBox("Unfinished", c.pending, WarningOrange)
                         }
                     }
                 }

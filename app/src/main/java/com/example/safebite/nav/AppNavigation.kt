@@ -29,12 +29,11 @@ import com.example.safebite.ui.screen.hygiene.HygieneReportDetailRoute
 import com.example.safebite.ui.screen.hygiene.HygieneReportListScreen
 import com.example.safebite.ui.screen.hygiene.ReportIssueFormScreen
 import com.example.safebite.ui.screen.report.ReportGenerationScreen
-import com.example.safebite.ui.screen.StaffManagementScreen
-import com.example.safebite.ui.screen.VaccineCertificateScreen
 import com.example.safebite.ui.screen.profile.ChangePasswordScreen
 import com.example.safebite.ui.screen.profile.ProfileScreen
 import com.example.safebite.ui.screen.staff.AddStaffScreen
 import com.example.safebite.ui.screen.staff.StaffDetailScreen
+import com.example.safebite.ui.screen.staff.StaffManagementScreen
 import com.example.safebite.ui.screen.staff.StaffTaskSummaryScreen
 import com.example.safebite.ui.screen.cleaning.manager.ManagerCleaningTaskListScreen
 import com.example.safebite.ui.screen.cleaning.CleaningTaskDetailRoute
@@ -44,6 +43,7 @@ import com.example.safebite.ui.screen.cleaning.staff.StaffCleaningTaskListScreen
 import com.example.safebite.ui.screen.foodstorage.FoodStorageDetailScreen
 import com.example.safebite.ui.screen.foodstorage.FoodStorageFormScreen
 import com.example.safebite.ui.screen.vaccination.ManagerVaccinationListScreen
+import com.example.safebite.ui.screen.vaccination.VaccineCertificateScreen
 import com.example.safebite.ui.screen.vaccination.VaccinationDetailScreen
 import com.example.safebite.ui.screen.vaccination.VaccinationFormScreen
 import com.example.safebite.ui.theme.BackgroundWhite
