@@ -1,26 +1,41 @@
-package com.example.safebite.ui.screen
+package com.example.safebite.ui.screen.vaccination
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.*
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.safebite.data.vaccination.VaccinationRepository
 import com.example.safebite.model.CertStatus
 import com.example.safebite.model.Vaccination
-import com.example.safebite.data.vaccination.VaccinationRepository
 import com.example.safebite.model.displayStatus
-import com.example.safebite.ui.components.*
-import com.example.safebite.ui.screen.vaccination.VaccinationCard
-import com.example.safebite.ui.theme.*
+import com.example.safebite.ui.components.EmptyBox
+import com.example.safebite.ui.components.ErrorBox
+import com.example.safebite.ui.components.ListLoading
+import com.example.safebite.ui.components.NoteBox
+import com.example.safebite.ui.theme.BackgroundLight
+import com.example.safebite.ui.theme.ErrorRed
+import com.example.safebite.ui.theme.PrimaryBlue
+import com.example.safebite.ui.theme.WarningOrange
 import kotlinx.coroutines.launch
 
 class MyVaccinationViewModel : ViewModel() {
@@ -78,7 +93,11 @@ fun VaccineCertificateScreen(
                 vm.records.isEmpty() -> item { EmptyBox("No record yet") }
                 else -> items(vm.records, key = { it.id }) { r ->
                     // Records are newest first, so only the first one is the current record
-                    VaccinationCard(r, showName = false, isLatest = r.id == latest?.id) { onOpenRecord(r.id) }
+                    VaccinationCard(
+                        r,
+                        showName = false,
+                        isLatest = r.id == latest?.id
+                    ) { onOpenRecord(r.id) }
                 }
             }
         }
@@ -89,7 +108,7 @@ fun VaccineCertificateScreen(
             ExtendedFloatingActionButton(
                 onClick = onAddRecord,
                 containerColor = PrimaryBlue,
-                contentColor = androidx.compose.ui.graphics.Color.White,
+                contentColor = Color.White,
                 icon = { Icon(Icons.Filled.Add, contentDescription = null) },
                 text = { Text("Add record") },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp)
