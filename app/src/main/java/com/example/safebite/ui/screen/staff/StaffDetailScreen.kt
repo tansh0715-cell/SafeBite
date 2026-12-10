@@ -174,7 +174,7 @@ fun StaffDetailScreen(
                             InfoRow("Role", s.role.replaceFirstChar { it.uppercase() })
                             InfoRow("Account created", Formats.date(s.createdAt))
                             InfoRow("Completed cleaning tasks", vm.counts?.completed?.toString() ?: "Not available yet")
-                            InfoRow("Pending cleaning tasks", vm.counts?.pending?.toString() ?: "Not available yet")
+                            InfoRow("Unfinished cleaning tasks", vm.counts?.pending?.toString() ?: "Not available yet")
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
