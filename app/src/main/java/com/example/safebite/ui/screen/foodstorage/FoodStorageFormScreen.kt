@@ -21,7 +21,6 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil3.compose.AsyncImage
-import com.example.safebite.data.foodstorage.FoodStorageRepository
 import com.example.safebite.ui.components.ConfirmDialog
 import com.example.safebite.ui.components.DateField
 import com.example.safebite.ui.components.FormField
@@ -31,7 +30,6 @@ import com.example.safebite.ui.theme.*
 import com.example.safebite.viewmodel.FoodStorageViewModel
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 data class FoodStorageFormData(
     val foodName: String,
@@ -136,9 +134,6 @@ fun FoodStorageFormScreen(
         showDiscardConfirmation = true
     }
 
-    var showPurchasePicker by remember { mutableStateOf(false) }
-    var showExpiryPicker by remember { mutableStateOf(false) }
-
     var foodNameError by remember { mutableStateOf(false) }
     var locationError by remember { mutableStateOf(false) }
     var expiryDateError by remember { mutableStateOf(false) }
@@ -151,11 +146,6 @@ fun FoodStorageFormScreen(
             removeExistingPhoto = false
         }
     }
-
-    val displayDateFormatter = DateTimeFormatter.ofPattern(
-        "dd/MM/yyyy",
-        Locale.ENGLISH
-    )
 
     val databaseDateFormatter = DateTimeFormatter.ISO_LOCAL_DATE
 
@@ -188,7 +178,7 @@ fun FoodStorageFormScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = loadError.orEmpty(),
+                    text = loadError,
                     color = ErrorRed
                 )
 

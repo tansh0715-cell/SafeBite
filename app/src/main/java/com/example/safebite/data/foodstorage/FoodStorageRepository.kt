@@ -51,7 +51,8 @@ class FoodStorageRepository {
     }.decodeList()
 
     // Get one food storage record by ID
-    suspend fun getRecord(id: String): FoodStorageRecord = supabase.from("food_storage_records").select {
+    suspend fun getRecord(id: String): FoodStorageRecord =
+        supabase.from("food_storage_records").select {
         filter {
             eq("id", id)
         }
@@ -133,29 +134,16 @@ class FoodStorageRepository {
         fileExtension: String = "jpg"
     ): String {
 
-        require(recordId.isNotBlank()) {
-            "Food record ID is required"
-        }
+        require(recordId.isNotBlank()) { "Food record ID is required" }
+        require(userId.isNotBlank()) { "User ID is required" }
+        require(photoBytes.isNotEmpty()) { "Photo file is empty" }
 
-        require(userId.isNotBlank()) {
-            "User ID is required"
-        }
-
-        require(photoBytes.isNotEmpty()) {
-            "Photo file is empty"
-        }
-
-        val extension = fileExtension
-            .trim()
-            .lowercase()
-            .removePrefix(".")
-
+        val extension = fileExtension.trim().lowercase().removePrefix(".")
         require(extension in listOf("jpg", "jpeg", "png", "webp")) {
             "Unsupported photo format"
         }
 
         val photoPath = "$userId/$recordId/${UUID.randomUUID()}.$extension"
-
         supabase.storage
             .from("food-storage-photos")
             .upload(photoPath, photoBytes) {
@@ -188,7 +176,7 @@ class FoodStorageRepository {
             }
         }
 
-        // Delete the photo separately (best effort)
+        // Delete the photo separately
         val photoPath = record.foodPhotoUrl
 
         if (!photoPath.isNullOrBlank()) {

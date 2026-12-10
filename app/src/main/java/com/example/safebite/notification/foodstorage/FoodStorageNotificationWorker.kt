@@ -1,6 +1,7 @@
 package com.example.safebite.notification.foodstorage
 
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import com.example.safebite.data.foodstorage.FoodStorageRepository
@@ -59,7 +60,6 @@ class FoodStorageNotificationWorker(
                     today,
                     expiryDate
                 )
-
                 when {
                     // Food has expired
                     daysUntilExpiry < 0 -> {
@@ -70,7 +70,6 @@ class FoodStorageNotificationWorker(
                             preferences = preferences
                         )
                     }
-
                     // Food will expire within 3 days
                     daysUntilExpiry in 0L..3L -> {
                         sendNotificationOnce(
@@ -95,10 +94,9 @@ class FoodStorageNotificationWorker(
         record: FoodStorageRecord,
         type: String,
         daysUntilExpiry: Long,
-        preferences: android.content.SharedPreferences
+        preferences: SharedPreferences
     ){
-        val notificationKey =
-            "${record.id}_${record.expiryDate}_$type"
+        val notificationKey = "${record.id}_${record.expiryDate}_$type"
 
         // Prevent duplicate notifications
         if (preferences.getBoolean(notificationKey, false)) {
