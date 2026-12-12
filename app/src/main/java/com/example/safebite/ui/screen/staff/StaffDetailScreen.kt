@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -51,7 +50,7 @@ class StaffDetailViewModel : ViewModel() {
             try {
                 staff = repo.getStaff(id)
                 counts = runCatching { repo.getTaskCounts()[id] ?: TaskCount() }.getOrNull()
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 error = "Could not load this staff member"
             }
             isLoading = false
@@ -89,7 +88,7 @@ class StaffDetailViewModel : ViewModel() {
                 staff = repo.getStaff(id)
                 editing = false
                 onDone("Staff details updated")
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 onDone("Could not save. Please try again.")
             }
             isSaving = false
@@ -104,7 +103,7 @@ class StaffDetailViewModel : ViewModel() {
                 repo.setStatus(id, newStatus)
                 staff = repo.getStaff(id)
                 onDone(if (newStatus == "active") "Account reactivated" else "Account deactivated")
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 onDone("Could not change the account status")
             }
             isSaving = false
@@ -174,7 +173,7 @@ fun StaffDetailScreen(
                             InfoRow("Role", s.role.replaceFirstChar { it.uppercase() })
                             InfoRow("Account created", Formats.date(s.createdAt))
                             InfoRow("Completed cleaning tasks", vm.counts?.completed?.toString() ?: "Not available yet")
-                            InfoRow("Unfinished cleaning tasks", vm.counts?.pending?.toString() ?: "Not available yet")
+                            InfoRow("Pending cleaning tasks", vm.counts?.pending?.toString() ?: "Not available yet")
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(

@@ -38,7 +38,7 @@ class StaffSummaryViewModel : ViewModel() {
                 val result = runCatching { repo.getTaskCounts() }
                 cleaningDataReady = result.isSuccess
                 counts = result.getOrDefault(emptyMap())
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 error = "Could not load the task summary"
             }
             isLoading = false
@@ -79,7 +79,7 @@ fun StaffTaskSummaryScreen(
                             }
                             CountBox("Completed", c.completed, SuccessGreen)
                             Spacer(Modifier.width(8.dp))
-                            CountBox("Unfinished", c.pending, WarningOrange)
+                            CountBox("Pending", c.pending, WarningOrange)
                         }
                     }
                 }
