@@ -56,10 +56,6 @@ class AuthRepository {
         return profile
     }
 
-    suspend fun sendPasswordReset(email: String) {
-        supabase.auth.resetPasswordForEmail(email)
-    }
-
     /** Normal password change: checks the current password first by signing in again. */
     suspend fun changePassword(email: String, currentPassword: String, newPassword: String) {
         try {

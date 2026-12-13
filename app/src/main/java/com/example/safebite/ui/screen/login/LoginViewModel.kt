@@ -18,7 +18,6 @@ class LoginViewModel : ViewModel() {
     var password by mutableStateOf("")
     var isLoading by mutableStateOf(false)
     var errorMessage by mutableStateOf<String?>(null)
-    var infoMessage by mutableStateOf<String?>(null)
 
     fun login(onSuccess: (UserProfile) -> Unit) {
         if (email.isBlank() || password.isBlank()) {
@@ -28,7 +27,6 @@ class LoginViewModel : ViewModel() {
         viewModelScope.launch {
             isLoading = true
             errorMessage = null
-            infoMessage = null
             try {
                 val profile = repo.login(email.trim(), password)
                 password = ""   // clear password after login
@@ -41,22 +39,6 @@ class LoginViewModel : ViewModel() {
                 errorMessage = e.message ?: "Something went wrong"
             }
             isLoading = false
-        }
-    }
-
-    fun forgotPassword() {
-        if (email.isBlank()) {
-            errorMessage = "Type your email first, then tap Forgot password"
-            return
-        }
-        viewModelScope.launch {
-            errorMessage = null
-            try {
-                repo.sendPasswordReset(email.trim())
-                infoMessage = "If this email has an account, a reset link was sent"
-            } catch (e: Exception) {
-                errorMessage = "Could not send the reset email"
-            }
         }
     }
 }

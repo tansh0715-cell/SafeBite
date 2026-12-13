@@ -76,10 +76,6 @@ fun LoginScreen(
             Spacer(Modifier.height(8.dp))
             Text(it, color = MaterialTheme.colorScheme.error)
         }
-        vm.infoMessage?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(it, color = PrimaryBlue)
-        }
 
         Spacer(Modifier.height(16.dp))
         Button(

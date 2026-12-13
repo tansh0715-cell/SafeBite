@@ -34,18 +34,15 @@ private data class NewProfile(
     @SerialName("must_change_password") val mustChangePassword: Boolean
 )
 
-data class TaskCount(val completed: Int = 0, val pending: Int = 0)
-
-/**
- * Name of the cleaning task table made by the Cleaning Schedule module.
- * Change this if your teammate uses a different table name.
- */
-
 @Serializable
 private data class TaskRow(
     @SerialName("assigned_to") val staffId: String? = null,
     @SerialName("status") val taskStatus: String? = null
 )
+
+/**
+ * Name of the cleaning task table made by the Cleaning Schedule module.
+ */
 private const val CLEANING_TASK_TABLE = "cleaning_tasks"
 
 class StaffRepository {
